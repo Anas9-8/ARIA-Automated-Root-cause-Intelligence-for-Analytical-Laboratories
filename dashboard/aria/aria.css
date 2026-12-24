@@ -1,0 +1,19 @@
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .7rem}.filters>div:first-child{grid-column:1/-1}.go{margin:.9rem 0 1.1rem}.go .btn{flex:1 1 auto;justify-content:center}.ph{font-size:1.15rem;margin-bottom:.5rem}#ownform{border-top:1px solid var(--line);padding-top:.8rem;margin-top:.4rem}#ownform textarea{margin-bottom:.6rem}
+.bench{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr);gap:var(--gap);margin-bottom:var(--gap)}
+#chart{position:relative}#chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+#chart text{font-size:12px;fill:var(--muted)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:.4rem .65rem;font-size:.88rem;line-height:1.4;white-space:nowrap}
+summary{cursor:pointer;font-weight:650;min-height:2.75rem;display:flex;align-items:center}
+summary::before{content:"+";width:1.4rem;font-size:1.3rem;color:var(--main)}details[open]>summary::before{content:"–"}
+#table{max-height:18rem;overflow:auto}
+#verdict .tag{font-size:1.15rem;padding:.4rem .8rem;margin-bottom:.6rem}
+#rules{list-style:none;margin:0;padding:0}
+#rules button{display:grid;grid-template-columns:3.2rem 1fr;gap:.5rem;width:100%;text-align:left;padding:.55rem .5rem;border:0;border-top:1px solid var(--line);background:none;line-height:1.4}
+#rules button:not(:disabled){cursor:pointer;background:var(--bad-bg)}#rules button.w:not(:disabled){background:var(--warn-bg)}
+#rules button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-2px}
+#rules button:disabled{color:var(--muted)}
+.cond{margin-bottom:var(--gap)}.own form{padding-top:.5rem}.own textarea{margin-bottom:.8rem}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-bottom:1.5rem}
+.bar{display:grid;grid-template-columns:4.2rem 1fr 7.5rem;gap:.7rem;align-items:center;padding:.22rem 0;font-variant-numeric:tabular-nums}
+.bar i{display:block;height:16px;background:var(--main);border-radius:0 4px 4px 0}.bar span:last-child{white-space:nowrap}
+@media(max-width:860px){.bench,.why{grid-template-columns:minmax(0,1fr)}}

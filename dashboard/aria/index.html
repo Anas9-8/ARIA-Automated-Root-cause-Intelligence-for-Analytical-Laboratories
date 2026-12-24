@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARIA – Anas Haj Naeif</title>
+<meta name="description" content="Qualitätskontrolle im Labor: Westgard-Regeln erkennen fehlerhafte Messreihen und zeigen auffällige Bedingungen.">
+<link rel="canonical" href="https://anas9-8.github.io/aria/">
+<meta property="og:type" content="website"><meta property="og:url" content="https://anas9-8.github.io/aria/"><meta property="og:title" content="ARIA – Anas Haj Naeif">
+<meta property="og:description" content="Qualitätskontrolle im Labor: Westgard-Regeln erkennen fehlerhafte Messreihen und zeigen auffällige Bedingungen."><meta property="og:image" content="https://anas9-8.github.io/aria/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="aria.css">
+</head>
+<body>
+<a class="skip" href="#demo">Demo</a>
+<header class="top"><div class="wrap"><a class="brand" href="../">Anas Haj Naeif</a><a href="#ablauf"><span class="de">Ablauf</span><span class="en">Flow</span></a><a href="#demo">Demo</a><button class="btn lang" id="lang" type="button">English</button></div></header>
+<div class="strip"></div>
+<main>
+<section class="intro"><div class="wrap">
+<h1><span class="de">Darf das Laborgerät heute messen?</span><span class="en">Can the lab analyser be trusted today?</span></h1>
+<p class="lead"><span class="de">ARIA prüft Kontrollmessungen mit den sechs Westgard-Regeln, die Labore seit Jahrzehnten nutzen, und zeigt, welche Bedingungen auffällig waren.</span><span class="en">ARIA checks control measurements with six Westgard rules, which labs have used for decades, and shows which conditions were unusual.</span></p>
+</div></section>
+
+<section class="play" id="demo">
+<div class="stage" id="stage"><p class="stage-off"><span class="de">Dieses Gerät zeigt keine 3D-Grafik. Alle Funktionen der Seite gehen trotzdem.</span><span class="en">This device shows no 3D graphics. Everything on this page still works.</span></p><p class="stage-hint"><span class="de">Zum Drehen ziehen</span><span class="en">Drag to turn</span></p></div>
+<div class="panel"><div id="fehler" class="error" role="alert" hidden></div>
+<div class="filters">
+<div><label for="i"><span class="de">Gerät</span><span class="en">Analyser</span></label><select id="i" disabled></select></div>
+<div><label for="t">Test</label><select id="t" disabled></select></div>
+<div><label for="l"><span class="de">Kontroll-Level</span><span class="en">Control level</span></label><select id="l" disabled></select></div>
+</div>
+<div class="row go"><button class="btn primary" id="measure" type="button" disabled><span class="de">Messung abspielen</span><span class="en">Play the measurement</span></button><button class="btn" id="next" type="button" disabled><span class="de">Nächste gestoppte Reihe</span><span class="en">Next stopped series</span></button></div>
+<div aria-live="polite"><h2 class="ph" id="ctitle"><span class="de">Daten werden geladen …</span><span class="en">Loading data …</span></h2><div id="verdict"></div></div>
+<form id="ownform" novalidate><label for="vals"><span class="de">Eigene Abweichungen in SD, mit Leerzeichen getrennt</span><span class="en">Your own deviations in SD, separated by spaces</span></label>
+<textarea id="vals" rows="2" aria-describedby="valerr">0,4 -0,2 0,9 1,2 1,4 1,1 1,6</textarea><p id="valerr" class="error" role="alert" hidden></p>
+<button class="btn"><span class="de">Eigene Werte prüfen</span><span class="en">Check your own values</span></button></form>
+</div>
+</section>
+
+<section class="alt" id="ablauf"><div class="wrap">
+<h2><span class="de">Von der Messung zum Urteil</span><span class="en">From measurement to verdict</span></h2>
+<ol class="steps">
+<li><button type="button" aria-pressed="true"><b><span class="de">Alles zeigen</span><span class="en">Show everything</span></b><span><span class="de">Die ganze Anlage auf einen Blick</span><span class="en">The whole machine at a glance</span></span></button></li>
+<li><button type="button" aria-pressed="false"><span class="kind"><span class="de">Eingabe</span><span class="en">Input</span></span><b><span class="de">Kontrollmessungen</span><span class="en">Control measurements</span></b><span><span class="de">CSV mit Messwert, Gerät, Charge und Temperatur</span><span class="en">CSV with value, analyser, reagent lot and temperature</span></span></button></li>
+<li><button type="button" aria-pressed="false"><b><span class="de">Umrechnen</span><span class="en">Convert</span></b><span><span class="de">Wie viele Standardabweichungen (SD) liegt der Wert neben dem Sollwert?</span><span class="en">How many standard deviations (SD) is the value away from its target?</span></span></button></li>
+<li><button type="button" aria-pressed="false"><b><span class="de">Regeln prüfen</span><span class="en">Check rules</span></b><span><span class="de">Sechs Westgard-Regeln suchen Ausreißer, Sprünge und Drift.</span><span class="en">Six Westgard rules look for outliers, jumps and drift.</span></span></button></li>
+<li><button type="button" aria-pressed="false"><b><span class="de">Bedingungen ansehen</span><span class="en">Look at conditions</span></b><span><span class="de">Raumtemperatur, Luftfeuchte und Reagenz-Charge</span><span class="en">Room temperature, humidity and reagent lot</span></span></button></li>
+<li><button type="button" aria-pressed="false"><span class="kind"><span class="de">Ausgabe</span><span class="en">Output</span></span><b><span class="de">Urteil mit Grund</span><span class="en">Verdict with a reason</span></b><span><span class="de">Freigeben, beobachten oder stoppen</span><span class="en">Release, watch or stop</span></span></button></li>
+</ol>
+<p class="note"><span class="de">Alle 38.880 Messungen sind künstlich erzeugt. Die Seite rechnet in Ihrem Browser und braucht keinen Server. Nicht für echte Laborentscheidungen gedacht.</span><span class="en">All 38,880 measurements are synthetic. The page runs in your browser and needs no server. Not meant for real laboratory decisions.</span></p>
+</div></section>
+
+<section><div class="wrap">
+<h2><span class="de">Alle Werte und Regeln im Detail</span><span class="en">All values and rules in detail</span></h2>
+<div class="bench">
+<div class="card"><div id="chart"></div>
+<details><summary><span class="de">Werte als Tabelle</span><span class="en">Values as a table</span></summary><div id="table" class="scroll"></div></details></div>
+<div class="card"><h3><span class="de">Regeln: verletzte anklicken</span><span class="en">Rules: click a broken one</span></h3><ul id="rules"></ul></div>
+</div>
+<div class="card cond" id="condcard"><h3><span class="de">Bedingungen bei der letzten Messung</span><span class="en">Conditions at the latest run</span></h3><div id="cond" class="scroll"></div></div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+<h2><span class="de">Was die Daten über Ursachen zeigen</span><span class="en">What the data shows about causes</span></h2>
+<p><span class="de">Durchschnittliche Abweichung aller Messungen. Näher an null ist besser.</span><span class="en">Average deviation of all measurements. Closer to zero is better.</span></p>
+<div class="why"><div class="card"><h3><span class="de">Nach Raumtemperatur (°C)</span><span class="en">By room temperature (°C)</span></h3><div id="temp"></div><p class="note"><span class="de">Ab 23 °C werden die Werte deutlich zu niedrig.</span><span class="en">Above 23 °C, values become clearly too low.</span></p></div>
+<div class="card"><h3><span class="de">Nach Reagenz-Charge</span><span class="en">By reagent lot</span></h3><div id="lot"></div><p class="note"><span class="de">Chargen mit Endung -02 und -03 messen niedriger als -01.</span><span class="en">Lots ending in -02 and -03 read lower than -01.</span></p></div></div>
+<p><span class="de">Diese beiden Effekte hat der Daten-Generator absichtlich eingebaut. Die Auswertung findet sie wieder, beweist aber nichts über echte Labore. Der Einfluss der Kalibrierung lässt sich hier nicht zeigen, weil jedes Gerät in den Daten spätestens nach zwölf Stunden misst und der Generator erst ab 24 Stunden Drift erzeugt.</span><span class="en">The data generator builds in both effects on purpose. The analysis finds them again, but proves nothing about real labs. The influence of calibration cannot be shown here: every run in the data happens within twelve hours of calibration, and the generator only adds drift after 24 hours.</span></p>
+<p><span class="de">Mit Hilfe von KI-Werkzeugen gebaut.</span> <span class="en">Built with the help of AI tools.</span> <a href="https://github.com/Anas9-8/ARIA-Automated-Root-cause-Intelligence-for-Analytical-Laboratories"><span class="de">Code auf GitHub</span><span class="en">Code on GitHub</span></a></p>
+</div></section>
+</main>
+<footer><div class="wrap"><a href="../"><span class="de">Zurück zur Übersicht</span><span class="en">Back to overview</span></a></div></footer>
+<script type="module" src="aria.js"></script>
+</body></html>

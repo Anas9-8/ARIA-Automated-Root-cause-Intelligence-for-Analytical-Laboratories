@@ -2,7 +2,6 @@
 # It cleans the data and prepares it for QC rules and causal analysis.
 
 import pandas as pd
-import numpy as np
 import os
 
 
@@ -26,27 +25,6 @@ def load_qc_data(path="data/synthetic/qc_data.csv") -> pd.DataFrame:
 
     # Sort by time
     df = df.sort_values("timestamp").reset_index(drop=True)
-
-    return df
-
-
-def load_mimic_demo(path="data/raw/mimic_demo/labevents.csv") -> pd.DataFrame:
-    """
-    Load real hospital lab data from MIMIC-IV demo.
-    We use this to show that ARIA works on real data, not just synthetic data.
-    """
-    if not os.path.exists(path):
-        print("MIMIC demo file not found. Run data/synthetic/generate.py first.")
-        return pd.DataFrame()
-
-    df = pd.read_csv(path, parse_dates=["charttime"])
-
-    # Keep only rows with a numeric result
-    df = df.dropna(subset=["valuenum"])
-    df = df[df["valuenum"] > 0]
-
-    # Add instrument placeholder (MIMIC does not have instrument IDs)
-    df["instrument_id"] = "HOSPITAL-LAB-01"
 
     return df
 

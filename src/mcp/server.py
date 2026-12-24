@@ -11,12 +11,11 @@ from mcp import types
 
 from src.ingestion.loader import load_qc_data, get_summary
 from src.qc.rules import evaluate_qc_dataframe
-from src.causal.engine import run_causal_analysis
+from src.effects import compare_conditions
 
 # Load data once
 _df = None
 _qc_result = None
-_causal = None
 
 
 def _get_df():
@@ -31,13 +30,6 @@ def _get_qc():
     if _qc_result is None:
         _qc_result = evaluate_qc_dataframe(_get_df())
     return _qc_result
-
-
-def _get_causal():
-    global _causal
-    if _causal is None:
-        _causal = run_causal_analysis(_get_df().head(500))
-    return _causal
 
 
 # Create MCP server
@@ -55,9 +47,9 @@ async def list_resources() -> list[types.Resource]:
             mimeType="application/json",
         ),
         types.Resource(
-            uri="lab://causal-model",
-            name="Causal Model",
-            description="Root cause analysis: which variables cause QC failures",
+            uri="lab://conditions",
+            name="Conditions",
+            description="Average deviation by room temperature, reagent lot and calibration age",
             mimeType="application/json",
         ),
         types.Resource(
@@ -72,12 +64,12 @@ async def list_resources() -> list[types.Resource]:
 @server.read_resource()
 async def read_resource(uri: str) -> str:
     """Read a specific data resource."""
+    uri = str(uri)  # the library passes an address object, not text
     if uri == "lab://qc-status":
         qc = _get_qc()
         return json.dumps(qc.to_dict(orient="records"), indent=2)
-    elif uri == "lab://causal-model":
-        causal = _get_causal()
-        return json.dumps(causal, indent=2)
+    elif uri == "lab://conditions":
+        return json.dumps(compare_conditions(_get_df()), indent=2)
     elif uri == "lab://summary":
         summary = get_summary(_get_df())
         return json.dumps(summary, indent=2)
@@ -95,8 +87,8 @@ async def list_tools() -> list[types.Tool]:
             inputSchema={"type": "object", "properties": {}, "required": []},
         ),
         types.Tool(
-            name="get_root_cause",
-            description="Get the root cause of QC failures. Returns which variable (temperature, lot, calibration) has the biggest causal effect.",
+            name="compare_conditions",
+            description="Compare average deviations by room temperature, reagent lot and calibration age. Shows patterns, not proven causes.",
             inputSchema={"type": "object", "properties": {}, "required": []},
         ),
         types.Tool(
@@ -125,14 +117,8 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         result = failures[["instrument_id", "test_name", "qc_level", "rejection_rules", "latest_z"]].to_dict(orient="records")
         return [types.TextContent(type="text", text=json.dumps(result, indent=2))]
 
-    elif name == "get_root_cause":
-        causal = _get_causal()
-        return [types.TextContent(
-            type="text",
-            text=f"Top root cause of QC failures: {causal['top_cause']}\n"
-                 f"Failure rate: {causal['failure_rate'] * 100:.1f}%\n"
-                 f"Causal effect sizes: {json.dumps(causal['ates'], indent=2)}"
-        )]
+    elif name == "compare_conditions":
+        return [types.TextContent(type="text", text=json.dumps(compare_conditions(_get_df()), indent=2))]
 
     elif name == "get_instrument_status":
         instrument_id = arguments.get("instrument_id", "")

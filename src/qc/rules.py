@@ -3,7 +3,6 @@
 # Reference: Westgard JO, Barry PL, Hunt MR. A multi-rule Shewhart chart. 1981.
 
 import pandas as pd
-import numpy as np
 from dataclasses import dataclass, field
 from typing import List
 
@@ -165,6 +164,26 @@ def run_all_westgard_rules(z_scores: pd.Series) -> List[QCViolation]:
     return all_violations
 
 
+def evaluate_series(z_all: pd.Series) -> dict:
+    """
+    Verdict for one series, oldest value first.
+    Every rule looks only at its own number of recent runs, so old problems do not count forever:
+    single values 3 runs, pairs 6, four in a row 12, ten in a row 30.
+    """
+    violations = []
+    violations.extend(check_1_2s(z_all.tail(3)))
+    violations.extend(check_1_3s(z_all.tail(3)))
+    violations.extend(check_2_2s(z_all.tail(6)))
+    violations.extend(check_R_4s(z_all.tail(6)))
+    violations.extend(check_4_1s(z_all.tail(12)))
+    violations.extend(check_10x(z_all.tail(30)))
+    rejected = any(v.severity == "rejection" for v in violations)
+    return {
+        "status": "FAIL" if rejected else ("WARNING" if violations else "PASS"),
+        "rules": sorted({v.rule for v in violations}),
+    }
+
+
 def evaluate_qc_dataframe(df: pd.DataFrame, window_days: int = 30) -> pd.DataFrame:
     """
     Run Westgard rules on all instrument/test/level combinations.
@@ -192,32 +211,14 @@ def evaluate_qc_dataframe(df: pd.DataFrame, window_days: int = 30) -> pd.DataFra
         group = group.sort_values("timestamp")
         z_all = group["z_score"].reset_index(drop=True)
 
-        # Short window: today's runs (last 3 measurements).
-        # Used for single-measurement and two-point rules.
-        z_short  = z_all.tail(3)
-        z_medium = z_all.tail(6)
-        z_trend  = z_all.tail(12)
-        z_long   = z_all.tail(30)
-
-        violations = []
-        violations.extend(check_1_2s(z_short))
-        violations.extend(check_1_3s(z_short))
-        violations.extend(check_2_2s(z_medium))
-        violations.extend(check_R_4s(z_medium))
-        violations.extend(check_4_1s(z_trend))
-        violations.extend(check_10x(z_long))
-
-        rejections = [v for v in violations if v.severity == "rejection"]
-        warnings    = [v for v in violations if v.severity == "warning"]
+        verdict = evaluate_series(z_all)
 
         results.append({
             "instrument_id":     instrument,
             "test_name":         test,
             "qc_level":          level,
-            "status":            "FAIL" if rejections else ("WARNING" if warnings else "PASS"),
-            "n_rejections":      len(rejections),
-            "n_warnings":        len(warnings),
-            "rejection_rules":   list({v.rule for v in rejections}),
+            "status":            verdict["status"],
+            "rejection_rules":   [r for r in verdict["rules"] if r != "1-2s"],
             "latest_z":          round(z_all.iloc[-1], 3) if len(z_all) > 0 else None,
             "mean_z_last_10":    round(z_all.tail(10).mean(), 3) if len(z_all) >= 10 else None,
             "last_timestamp":    group["timestamp"].max().isoformat(),

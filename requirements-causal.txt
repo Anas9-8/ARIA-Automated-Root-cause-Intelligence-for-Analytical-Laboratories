@@ -1,0 +1,6 @@
+# Only for the experiment in src/causal. Large download (includes PyTorch).
+-r requirements.txt
+dowhy==0.11.1
+pgmpy==0.1.25
+scipy==1.13.1
+scikit-learn==1.5.0

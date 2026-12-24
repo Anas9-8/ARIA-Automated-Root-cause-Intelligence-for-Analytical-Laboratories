@@ -170,37 +170,5 @@ def generate_qc_dataset(n_days=180, output_path="data/synthetic"):
     return df
 
 
-def download_mimic_demo(output_path="data/raw/mimic_demo"):
-    """
-    Download the free MIMIC-IV demo labevents file.
-    This file contains real hospital lab results (no credentials needed).
-    Source: PhysioNet MIMIC-IV Demo v2.2
-    """
-    import urllib.request
-    import gzip
-    import shutil
-
-    os.makedirs(output_path, exist_ok=True)
-
-    url = "https://physionet.org/files/mimic-iv-demo/2.2/hosp/labevents.csv.gz"
-    gz_path  = os.path.join(output_path, "labevents.csv.gz")
-    csv_path = os.path.join(output_path, "labevents.csv")
-
-    if os.path.exists(csv_path):
-        print(f"MIMIC-IV demo already downloaded: {csv_path}")
-        return csv_path
-
-    print("Downloading MIMIC-IV demo labevents (free dataset)...")
-    urllib.request.urlretrieve(url, gz_path)
-
-    with gzip.open(gz_path, "rb") as f_in, open(csv_path, "wb") as f_out:
-        shutil.copyfileobj(f_in, f_out)
-
-    os.remove(gz_path)
-    print(f"MIMIC-IV demo saved -> {csv_path}")
-    return csv_path
-
-
 if __name__ == "__main__":
     generate_qc_dataset()
-    download_mimic_demo()

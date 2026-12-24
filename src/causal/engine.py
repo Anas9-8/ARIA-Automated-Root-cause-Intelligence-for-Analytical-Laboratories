@@ -1,15 +1,17 @@
-# Causal AI engine for ARIA.
-# This module learns WHY QC failures happen, not just that they happen.
-# It uses DoWhy to build a causal model from historical data.
+# Experiment, not part of the dashboard: effect estimation with the DoWhy library.
+# Needs the extra packages in requirements-causal.txt.
+#
+# Read the results with care. All four causes point straight at the outcome, so DoWhy ends up
+# calculating a normal linear regression. The reagent lots are numbered in order of appearance,
+# which has no meaning, and the data never contains more than 12 hours since calibration.
+# For these reasons the dashboard uses the simple comparison in src/effects.py.
 #
 # Outcome is the continuous z_score (in σ units), not a binary fail flag.
 # That keeps ATEs in the same units the explainer and counterfactual use,
 # so a 1°C ATE of +0.012 means "+0.012 σ of z-score per °C above ambient".
 
 import pandas as pd
-import numpy as np
 import networkx as nx
-from dowhy import CausalModel
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -73,6 +75,8 @@ def get_ate(causal_data: pd.DataFrame, treatment: str, outcome: str = "z_score")
     Positive ATE → that variable pushes the z-score up (toward +failure).
     Negative ATE → pushes the z-score down (toward −failure).
     """
+    from dowhy import CausalModel  # imported here, because it is large and optional
+
     G = _build_nx_graph()
     model = CausalModel(
         data=causal_data,
