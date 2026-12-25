@@ -11,7 +11,7 @@ export const MOODS = { abend: { sun: 0, city: 0.35, ceiling: 0.15, accent: 0.95 
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/, `vec3 CustomToneMapping( vec3 color ) {
   color = AgXToneMapping( color ); vec3 c = pow(max(color, 0.0), vec3(1.0 / 2.2)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.55); float grey = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(grey), c, 1.28); return pow(clamp(c, 0.0, 1.0), vec3(2.2)); }`);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const breath = () => new Promise((ok) => setTimeout(ok, 0)), oldSafari = Number(/Version\/(\d+).*Safari/.exec(navigator.userAgent)?.[1] ?? 99) < 17;
+const oldSafari = Number(/Version\/(\d+).*Safari/.exec(navigator.userAgent)?.[1] ?? 99) < 17;
 /** A picture as a texture. The browser unpacks it beside the page, so nothing on the screen has to wait for it. */
 async function loadPicture(url, turned = true) {
   if (!oldSafari) try {
@@ -122,7 +122,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   const city = createCity(info.view), glass = city.material.uniforms; glass.night.value = night; scene.add(city);
   const pmrem = new T.PMREMGenerator(renderer); let reflections = null, day = null;
   /** Light and view of the day arrive the first time somebody wants them. */
-  const wake = () => { day ??= Promise.all([load('light', ['sun'], small), load('pano', ['sun']), picture(`day${small}.webp`)]).then(async ([a, b, c]) => { for (const x of [a.sun, b.sun, c]) { renderer.initTexture(x); await breath(); } walls.use(a); mirror.use(b); glass.day.value = c; day.ready = true; mixed = ''; }).catch((e) => { console.warn('No daylight:', e); state.sun = 0; day = null; }); };
+  const wake = () => { day ??= Promise.all([load('light', ['sun'], small), load('pano', ['sun']), picture(`day${small}.webp`)]).then(async ([a, b, c]) => { for (const x of [a.sun, b.sun, c]) { renderer.initTexture(x); await new Promise((ok) => requestAnimationFrame(ok)); } walls.use(a); mirror.use(b); glass.day.value = c; day.ready = true; mixed = ''; }).catch((e) => { console.warn('No daylight:', e); state.sun = 0; day = null; }); };
 
   const lamps = [];
   glb.scene.traverse((o) => {
@@ -238,8 +238,8 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     if (now - still <= 180 || !photo.count) {
       if (now - still <= 180) {
         // Weaker computers get fewer pixels while something moves, not a jerky picture. Changing light and the first seconds do not count.
-        slow = gap > 0.045 && gap < 0.5 && mixed === before && now - opened > 4000 ? slow + 1 : Math.max(0, slow - 0.5);
-        if (slow > 24 && ratio > 0.75) { ratio *= 0.8; slow = 0; }
+        slow = gap > 0.028 && gap < 0.5 && mixed === before && now - opened > 4000 ? slow + 1 : Math.max(0, slow - 0.5);
+        if (slow > 16 && ratio > 0.8) { ratio *= 0.8; slow = 0; }
         if (used !== Math.min(ratio, full())) resize(Math.min(ratio, full()));
       }
       aimSun(); picture3d(); veil.draw(dt);
