@@ -73,7 +73,7 @@ function createBlur(renderer) {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), soften), flat = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), size = new T.Vector2(); flat.add(quad);
   return (scene, camera, room, city, equipment, amount) => {
     renderer.getDrawingBufferSize(size); const w = Math.ceil(size.x / 2), h = Math.ceil(size.y / 2); if (a.width !== w || a.height !== h) { a.setSize(w, h); b.setSize(w, h); }
-    equipment.visible = false; renderer.setRenderTarget(a); renderer.render(scene, camera); equipment.visible = true;
+    const wanted = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; equipment.visible = false; renderer.setRenderTarget(a); renderer.render(scene, camera); equipment.visible = true; renderer.shadowMap.needsUpdate = wanted;
     soften.uniforms.reach.value.set((amount * h) / w, amount); quad.material = soften; renderer.setRenderTarget(b); renderer.render(flat, eye);
     show.uniforms.px.value.set(0.7 / w, 0.7 / h); quad.material = show; renderer.setRenderTarget(null); renderer.render(flat, eye);
     city.visible = room.visible = false; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true; city.visible = room.visible = true;
@@ -89,7 +89,8 @@ function boxReflection(shader, withLightMap) {
   const pars = T.ShaderChunk.envmap_physical_pars_fragment.replace(/reflectVec = transformDirectionByInverseViewMatrix\( reflectVec, viewMatrix \);/, `$&
     vec3 toWall = max((roomMax - vRoom) / reflectVec, (roomMin - vRoom) / reflectVec); reflectVec = vRoom + reflectVec * max(min(min(toWall.x, toWall.y), toWall.z), 0.0) - roomEye;`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoom; uniform vec3 roomMin, roomMax, roomEye; uniform float sky, spark;').replace('#include <envmap_physical_pars_fragment>', pars);
-  // The light of the room itself is already in its light pictures. The lamps below only shine on the equipment.
+  // The light of the room itself is already in its light pictures. The lamps below only shine on the equipment, so walls do not calculate them at all.
+  if (withLightMap) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'));
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', T.ShaderChunk.lights_fragment_maps.replace(/irradiance \+= getIBLIrradiance\( geometryNormal \);/, withLightMap ? '' : 'irradiance += sky * getIBLIrradiance( geometryNormal );'))
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directSpecular *= ${withLightMap ? '0.0' : 'spark'};${withLightMap ? '\nreflectedLight.directDiffuse = vec3(0.0);' : ''}\n#ifdef USE_CLEARCOAT\nclearcoatSpecularDirect *= ${withLightMap ? '0.0' : 'spark'};\n#endif`);
 }
@@ -101,7 +102,7 @@ export const clear = (material, edge = 0.9) => { material.onBeforeCompile = (s) 
 export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95], to: [0, 1.2, 0] }, onProgress = () => {} }) {
   const base = new URL(`./rooms/${room}/`, import.meta.url), canvas = holder.querySelector('canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = T.CustomToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.toneMapping = T.CustomToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;   // only when something that throws a shadow has moved
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(40, 1, 0.02, 60);
   const controls = new T.OrbitControls(camera, canvas);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.09, rotateSpeed: 0.7, zoomSpeed: 0.8, enablePan: false, minDistance: 0.1, maxDistance: 3.7, minPolarAngle: 0.25, maxPolarAngle: 1.7 });
@@ -190,18 +191,21 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
 
   // The shadow picture only covers what the camera sees, so shadows stay fine in a close-up
   const aim = new T.Vector3();
-  function aimSun() {
-    const half = T.MathUtils.clamp(camera.position.distanceTo(controls.target) * 1.25, 0.5, 1.75), k = (half - 0.5) / 1.25, c = sun.shadow.camera;
+  let cast = '', things = 0;
+  function aimSun(still = false) {
+    // While the view moves in the evening, one shadow picture of the whole bench is enough. By day and at rest it follows the view.
+    const half = !still && shown.sun === 0 ? 1.75 : T.MathUtils.clamp(camera.position.distanceTo(controls.target) * 1.25, 0.5, 1.75), k = (half - 0.5) / 1.25, c = sun.shadow.camera;
     aim.copy(controls.target).lerp(to.set(0, 1.05, 0), k); sun.target.position.copy(aim); sun.position.copy(aim).addScaledVector(SUN, 4);
     if (Math.abs(c.right - half) > 0.01) { Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 8 }); c.updateProjectionMatrix(); sun.shadow.normalBias = 0.0012 + 0.0022 * k; }
+    const now = `${things} ${half.toFixed(3)} ${aim.toArray().map((v) => v.toFixed(4))}`; if (now !== cast) { cast = now; renderer.shadowMap.needsUpdate = true; }
   }
   /** One number for everything that can be seen: as long as it stays the same, nothing moves. */
   let version = 0;
   function look() {
     let h = 7; const mix = (x) => { h = (Math.imul(h, 31) + Math.round((x || 0) * 1e4)) | 0; };   // one missing number must not wipe out all others
-    for (const x of camera.matrixWorld.elements) mix(x); mix(version); mix(shift.x); mix(shift.y); mix(camera.fov); mix(holder.clientWidth); mix(holder.clientHeight); equipment.updateMatrixWorld();
+    for (const x of camera.matrixWorld.elements) mix(x); mix(version); mix(shift.x); mix(shift.y); mix(camera.fov); mix(holder.clientWidth); mix(holder.clientHeight); const view = h; h = 7; equipment.updateMatrixWorld();
     equipment.traverseVisible((o) => { const e = o.matrixWorld.elements; for (let i = 0; i < 15; i++) mix(e[i]); const m = o.material; if (!m) return; mix(m.opacity); mix(m.emissiveIntensity ?? 0); mix(m.color ? m.color.getHex() / 1e4 : 0); mix(m.emissive ? m.emissive.getHex() / 1e4 : 0); mix(m.map ? m.map.version : 0); const p = o.geometry.attributes.position; mix(p.version ?? p.data.version); if (o.instanceMatrix) mix(o.instanceMatrix.version); });
-    return `${h} ${mixed}`;
+    things = h; return `${view} ${h} ${mixed}`;
   }
   const veil = createVeil(renderer);
   const photo = createPhoto({ renderer, scene, camera, controls, sun, shade, shared, bench: inside, room: () => mirror.texture, walls: glb.scene, city, equipment });
@@ -243,13 +247,17 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
         if (used !== Math.min(ratio, full())) resize(Math.min(ratio, full()));
       }
       aimSun(); picture3d(); veil.draw(dt);
-      holder.dataset.photo = 'no'; if (now - still <= 180) return; photo.begin(mixed, sunShare);
+      holder.dataset.photo = 'no'; if (now - still <= 180) return; aimSun(true); photo.begin(mixed, sunShare); cast = '';   // the photograph draws its own shadows
     }
     speed = T.MathUtils.clamp(gap < 0.022 ? speed + 0.5 : gap > 0.03 ? speed / 2 : speed, 1, 5);   // never so much work that a tap has to wait
     photo.expose(Math.floor(speed), { blur: soft * 0.007 * far, sunDir: SUN, aim, sunShare, sunShadow: 0.46 * Math.min(1, shown.sun), view });
     if (photo.done) holder.dataset.photo = 'ready';
   });
   /** Prepares every kind of picture once while the loading screen is still up, so the first close-up does not have to wait. */
-  function warm() { mix(); aimSun(); renderer.render(scene, camera); blurred(scene, camera, glb.scene, city, equipment, 0.01); renderer.render(scene, camera); if (exact) { photo.begin(mixed, 0); photo.expose(1, { blur: 0, sunDir: SUN, aim, sunShare: 0, sunShadow: 0, view }); photo.stop(); } holder.dataset.status = 'ready'; }
+  function warm() {
+    const hidden = [], outside = []; equipment.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.isMesh && o.frustumCulled) { outside.push(o); o.frustumCulled = false; } });   // things that appear later are prepared now
+    mix(); aimSun(); renderer.render(scene, camera); blurred(scene, camera, glb.scene, city, equipment, 0.01); renderer.render(scene, camera); if (exact) { photo.begin(mixed, 0); photo.expose(1, { blur: 0, sunDir: SUN, aim, sunShare: 0, sunShadow: 0, view }); photo.stop(); }
+    for (const o of hidden) o.visible = false; for (const o of outside) o.frustumCulled = true; cast = ''; holder.dataset.status = 'ready';
+  }
   return { T, scene, equipment, camera, controls, renderer, info, state, walls: glb.scene, touch: () => { version++; }, warm, picture: loadPicture, focus, frame, nudge, tick: (f) => { ticks.add(f); return () => ticks.delete(f); }, setLight: (change) => Object.assign(state, change) };
 }
