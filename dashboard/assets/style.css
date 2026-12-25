@@ -50,3 +50,7 @@ footer{border-top:1px solid var(--line);padding-block:2rem}
 @media(max-width:560px){header.top a:not(.brand){display:none}
 /* narrow screens: each table row becomes a small block with its column names */
 table.stack thead{display:none}table.stack tr{display:block;border-bottom:1px solid var(--line);padding:.5rem 0}table.stack td{display:flex;justify-content:space-between;gap:1rem;border:0;padding:.2rem 0;text-align:right}table.stack td::before{content:attr(data-label);color:var(--muted);text-align:left}}
+/* one page fades into the next */
+@view-transition{navigation:auto}
+::view-transition-group(root){animation-duration:.35s}
+@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}

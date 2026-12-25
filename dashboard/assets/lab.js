@@ -11,6 +11,24 @@ export const MOODS = { abend: { sun: 0, city: 0.35, ceiling: 0.15, accent: 0.95 
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/, `vec3 CustomToneMapping( vec3 color ) {
   color = AgXToneMapping( color ); vec3 c = pow(max(color, 0.0), vec3(1.0 / 2.2)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.55); float grey = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(grey), c, 1.28); return pow(clamp(c, 0.0, 1.0), vec3(2.2)); }`);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const breath = () => new Promise((ok) => setTimeout(ok, 0)), oldSafari = Number(/Version\/(\d+).*Safari/.exec(navigator.userAgent)?.[1] ?? 99) < 17;
+/** A picture as a texture. The browser unpacks it beside the page, so nothing on the screen has to wait for it. */
+async function loadPicture(url, turned = true) {
+  if (!oldSafari) try {
+    const answer = await fetch(url); if (!answer.ok) throw new Error(`${answer.status} ${url}`);
+    const t = new T.CanvasTexture(await createImageBitmap(await answer.blob(), { imageOrientation: turned ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; return t;
+  } catch (e) { if (!(e instanceof TypeError)) throw e; }
+  const t = await new T.TextureLoader().loadAsync(url); t.flipY = turned; return t;
+}
+/** The last picture stays for a moment and fades out over the new one. So light never jumps, and the photograph does not snap back. */
+function createVeil(renderer) {
+  const size = new T.Vector2(), material = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { map: { value: null }, a: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vUv; uniform sampler2D map; uniform float a; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb, a); }' });
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material), paper = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; paper.add(quad); let map = null, left = 0, length = 1;
+  return { get on() { return left > 0; }, drop() { left = 0; }, hurry(seconds) { if (left > seconds) { length *= seconds / left; left = seconds; } },
+    take(seconds) { renderer.getDrawingBufferSize(size); if (!map || map.image.width !== size.x || map.image.height !== size.y) { map?.dispose(); map = new T.FramebufferTexture(size.x, size.y); map.minFilter = map.magFilter = T.LinearFilter; material.uniforms.map.value = map; } renderer.copyFramebufferToTexture(map); left = length = seconds; },
+    draw(dt) { if (left <= 0) return; left -= dt; const k = Math.max(0, left / length); material.uniforms.a.value = k * k * (3 - 2 * k); renderer.autoClear = false; renderer.render(paper, eye); renderer.autoClear = true; } };
+}
 
 const NOTHING = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); NOTHING.needsUpdate = true;
 /** Adds the light pictures on the graphics card. The files store the square root, so dark areas keep their detail. */
@@ -90,7 +108,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   camera.position.set(...start.from); controls.target.set(...start.to);
 
   let done = 0; const files = 9, count = (x) => { onProgress(++done / files); return x; };
-  const picture = async (name) => { const t = await new T.TextureLoader().loadAsync(new URL(name, base).href); t.flipY = !name.startsWith('light');   // 3D files count the height of a picture from the top
+  const picture = async (name) => { const t = await loadPicture(new URL(name, base).href, !name.startsWith('light'));   // 3D files count the height of a picture from the top
     t.generateMipmaps = false; t.minFilter = T.LinearFilter; if (/^(night|day)/.test(name)) t.colorSpace = T.SRGBColorSpace; return count(t); };
   const small = matchMedia('(max-width: 900px), (pointer: coarse)').matches ? '_small' : '', load = async (kind, groups, end = '') => Object.fromEntries(await Promise.all(groups.map(async (g) => [g, await picture(`${kind}_${g}${end}.webp`)])));
   const [info, lights, panos, night, glb] = await Promise.all([
@@ -98,13 +116,13 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder).loadAsync(new URL('room.glb', base).href).then(count)]);
   ROOM.min.fromArray(info.min); ROOM.max.fromArray(info.max); if (info.eye) ROOM.eye.fromArray(info.eye);   // where the mirror picture was taken
   renderer.toneMappingExposure *= info.exposure ?? 1;   // white rooms need a longer exposure than dark wood
-  const inside = !info.outside; if (info.reach) { controls.maxDistance = info.reach; camera.far = 160; }      // the building of the start page is seen from outside
+  const inside = !info.outside; if (info.reach) { controls.maxDistance = info.reach; camera.far = 160; controls.minAzimuthAngle = -1.1; controls.maxAzimuthAngle = 1.1; }      // the building of the start page is seen from outside
   const side = small ? info.size / 2 : info.size, walls = createMixer(renderer, info.light, [side, side]), mirror = createMixer(renderer, info.pano, [info.pano.width, info.pano.width / 2]); walls.use(lights); mirror.use(panos);
   mirror.texture.mapping = T.EquirectangularReflectionMapping; walls.texture.channel = 1;
   const city = createCity(info.view), glass = city.material.uniforms; glass.night.value = night; scene.add(city);
   const pmrem = new T.PMREMGenerator(renderer); let reflections = null, day = null;
   /** Light and view of the day arrive the first time somebody wants them. */
-  const wake = () => { day ??= Promise.all([load('light', ['sun'], small), load('pano', ['sun']), picture(`day${small}.webp`)]).then(([a, b, c]) => { walls.use(a); mirror.use(b); glass.day.value = c; day.ready = true; mixed = ''; }).catch((e) => { console.warn('No daylight:', e); state.sun = 0; day = null; }); };
+  const wake = () => { day ??= Promise.all([load('light', ['sun'], small), load('pano', ['sun']), picture(`day${small}.webp`)]).then(async ([a, b, c]) => { for (const x of [a.sun, b.sun, c]) { renderer.initTexture(x); await breath(); } walls.use(a); mirror.use(b); glass.day.value = c; day.ready = true; mixed = ''; }).catch((e) => { console.warn('No daylight:', e); state.sun = 0; day = null; }); };
 
   const lamps = [];
   glb.scene.traverse((o) => {
@@ -126,7 +144,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   const equipment = new T.Group(); equipment.add(shade); scene.add(equipment); const blurred = createBlur(renderer);
 
   const state = { ...MOODS.abend, ...info.mood, colour: info.colour ?? '#ffffff' }, shown = { sun: 0, city: 0, ceiling: 0, accent: 0, colour: new T.Color(state.colour) };
-  let mixed = '';
+  let mixed = ''; const hue = new T.Color();
   function mix() {
     const dark = Math.max(0, 1 - shown.sun * 1.6), dusk = new T.Color(1, 0.8, 0.58).lerp(new T.Color(1, 1, 1), Math.min(1, shown.sun * 1.3));   // low sun is warm
     const tint = { sun: dusk.clone().multiplyScalar(shown.sun), city: new T.Color(1, 1, 1).multiplyScalar(dark * shown.city), ceiling: new T.Color(1, 1, 1).multiplyScalar(shown.ceiling), accent: shown.colour.clone().multiplyScalar(shown.accent) };
@@ -140,26 +158,35 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   }
 
   // Camera flights: closer to where something happens
-  let flight = null; const at = new T.Vector3(), to = new T.Vector3(), shift = new T.Vector2(), goal = new T.Vector2();
+  let flight = null, limit = Infinity, zoom = 0; const was = camera.position.clone(), wasTo = controls.target.clone(), pace = new T.Vector3(), paceTo = new T.Vector3();   // how fast the camera and its aim move right now
+  const at = new T.Vector3(), to = new T.Vector3(), shift = new T.Vector2(), goal = new T.Vector2();
   let wide = 0; const lens = () => (holder.clientWidth / holder.clientHeight < 1.2 ? (wide ? 74 : 58) : wide || 42);   // angle of view: some overviews and every phone need a wider lens
+  /** Starts with the speed the camera already has and lands softly, so a new wish on the way never gives a jolt. */
   function focus(from, target, seconds = 1.4) {
-    return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
+    zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
   }
   /** Flies so close that an area of size [width, height] in metres just fits into the part of the picture without panels. */
   function frame([from, target, size, angle], free, seconds) {
     wide = angle ?? 0; const W = holder.clientWidth, H = holder.clientHeight, f = free ?? { left: 0, right: W, top: 0, bottom: H }, tall = Math.tan(T.MathUtils.degToRad(lens() / 2));
     const away = Math.max(size[0] / 2 / (tall * camera.aspect * (f.right - f.left) / W), size[1] / 2 / (tall * (f.bottom - f.top) / H));
+    if (limit === Infinity) limit = Math.min(controls.maxDistance, away * 1.3);   // the wheel goes a little further than the overview, then the page scrolls
     goal.set(W / 2 - (f.left + f.right) / 2, H / 2 - (f.top + f.bottom) / 2);
     return focus(at.set(...from).sub(to.set(...target)).setLength(Math.min(away, controls.maxDistance)).add(to).toArray(), target, seconds);
   }
   /** One small step for the arrow buttons and keys. */
-  function nudge(x, y, zoom = 0) {
-    if (flight) { flight.ready(); flight = null; }
-    const s = new T.Spherical().setFromVector3(at.copy(camera.position).sub(controls.target));
-    s.theta += x * 0.28; s.phi = T.MathUtils.clamp(s.phi - y * 0.18, controls.minPolarAngle, controls.maxPolarAngle); s.radius = T.MathUtils.clamp(s.radius * (1 - zoom * 0.2), controls.minDistance, controls.maxDistance);
-    focus(to.setFromSpherical(s).add(controls.target).toArray(), controls.target.toArray(), 0.35);
+  function nudge(x, y, closer = 0) {
+    const aimAt = (flight?.d ?? controls.target).clone(), s = new T.Spherical().setFromVector3(at.copy(flight?.b ?? camera.position).sub(aimAt));   // several quick steps add up
+    s.theta = T.MathUtils.clamp(s.theta + x * 0.28, controls.minAzimuthAngle, controls.maxAzimuthAngle); s.phi = T.MathUtils.clamp(s.phi - y * 0.18, controls.minPolarAngle, controls.maxPolarAngle); s.radius = T.MathUtils.clamp(s.radius * (1 - closer * 0.2), controls.minDistance, controls.maxDistance);
+    focus(to.setFromSpherical(s).add(aimAt).toArray(), aimAt.toArray(), 0.6);
   }
-  controls.addEventListener('start', () => { if (flight) { flight.ready(); flight = null; } holder.dataset.moved = 'yes'; });
+  // The wheel moves closer and further away in one glide. At the outer end, and as soon as the page is scrolled, it belongs to the page.
+  let turned = 0, page = false;
+  holder.addEventListener('wheel', (e) => {   // on the whole picture, also over the names of the things
+    e.stopImmediatePropagation(); const delta = T.MathUtils.clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1) * (e.ctrlKey ? 5 : 1), -240, 240), now = camera.position.distanceTo(controls.target), fresh = e.timeStamp - turned > 260; turned = e.timeStamp;
+    if (fresh) page = !e.ctrlKey && (scrollY > 4 || (delta > 0 && now >= limit * 0.97)); if (page) return;
+    e.preventDefault(); if (flight) { flight.ready(); flight = null; } zoom = T.MathUtils.clamp((zoom || now) * Math.exp(delta * 0.0014), controls.minDistance, Math.max(limit, now)); holder.dataset.moved = 'yes';
+  }, { passive: false, capture: true });
+  controls.addEventListener('start', () => { zoom = 0; if (flight) { flight.ready(); flight = null; } holder.dataset.moved = 'yes'; });
 
   // The shadow picture only covers what the camera sees, so shadows stay fine in a close-up
   const aim = new T.Vector3();
@@ -176,30 +203,37 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     equipment.traverseVisible((o) => { const e = o.matrixWorld.elements; for (let i = 0; i < 15; i++) mix(e[i]); const m = o.material; if (!m) return; mix(m.opacity); mix(m.emissiveIntensity ?? 0); mix(m.color ? m.color.getHex() / 1e4 : 0); mix(m.emissive ? m.emissive.getHex() / 1e4 : 0); mix(m.map ? m.map.version : 0); const p = o.geometry.attributes.position; mix(p.version ?? p.data.version); if (o.instanceMatrix) mix(o.instanceMatrix.version); });
     return `${h} ${mixed}`;
   }
+  const veil = createVeil(renderer);
   const photo = createPhoto({ renderer, scene, camera, controls, sun, shade, shared, bench: inside, room: () => mirror.texture, walls: glb.scene, city, equipment });
   const exact = renderer.extensions.has('EXT_color_buffer_float');   // some old phones only show the quick picture
   const ticks = new Set(), full = () => Math.min(devicePixelRatio, 2, Math.sqrt(5e6 / Math.max(1, holder.clientWidth * holder.clientHeight)));
   const LEAST = new T.Vector3(0.3, 0.35, 0.9), MOST = new T.Vector3(0.3, 0.2, 0.3);   // distance to the walls
-  let last = performance.now(), ratio = full(), used = 0, slow = 0, visible = true, seen = '', still = last, speed = 1; const opened = last;
+  let last = performance.now(), ratio = Math.min(full(), small ? 1.5 : 2), lit = 0, used = 0, slow = 0, visible = true, seen = '', still = last, speed = 1; const opened = last;
   const view = (x = 0, y = 0) => camera.setViewOffset(holder.clientWidth, holder.clientHeight, shift.x + x / used, shift.y + y / used, holder.clientWidth, holder.clientHeight);
   function resize(r = used || ratio) { const w = holder.clientWidth, h = holder.clientHeight; used = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = lens(); view(); photo.stop(); }
-  new ResizeObserver(() => resize()).observe(holder); resize();
+  new ResizeObserver(() => { veil.drop(); resize(); }).observe(holder); resize();
+  /** Draws what is on the screen right now once more and keeps it as the picture that fades out. */
+  function hold(seconds) { if (calm.matches || holder.dataset.status !== 'ready') return; if (photo.count) photo.show(); else picture3d(); veil.draw(0); veil.take(seconds); }
+  let soft = 0; const picture3d = () => { if (soft > 0.02) blurred(scene, camera, glb.scene, city, equipment, soft * 0.018); else renderer.render(scene, camera); };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = performance.now(); }).observe(holder);
   renderer.setAnimationLoop((now) => {
     if (!visible) return;
-    const gap = (now - last) / 1000, dt = Math.min(gap, 0.05), before = mixed; last = now;
+    const gap = (now - last) / 1000, dt = Math.min(gap, 0.1), before = mixed; last = now;
     const k = calm.matches ? 1 : 1 - Math.exp(-dt * 5);
     if (state.sun > 0 && !day) wake(); const wanted = { sun: day?.ready ? state.sun : 0, city: state.city, ceiling: state.ceiling, accent: state.accent };
-    for (const g in wanted) { shown[g] += (wanted[g] - shown[g]) * k; if (Math.abs(wanted[g] - shown[g]) < 0.0005) shown[g] = wanted[g]; } shown.colour.lerp(new T.Color(state.colour), k); mix();
-    if (flight) { flight.t = Math.min(1, flight.t + dt / flight.seconds); const e = flight.t * flight.t * (3 - 2 * flight.t); camera.position.lerpVectors(flight.a, flight.b, e); controls.target.lerpVectors(flight.c, flight.d, e); if (flight.t === 1) { const f = flight; flight = null; f.ready(); } }
+    // New light is calculated once, and the old picture fades out over it
+    if (now - lit > 110 && (!mixed || GROUPS.some((g) => shown[g] !== wanted[g]) || shown.colour.getHexString() !== hue.set(state.colour).getHexString())) { if (mixed) hold(now - lit > 500 ? 0.7 : 0.25); lit = now; Object.assign(shown, wanted); shown.colour.set(state.colour); } mix();
+    if (flight) { flight.t = Math.min(1, flight.t + dt / flight.seconds); const s = flight.t, e = s * s * s * (10 - 15 * s + 6 * s * s), v = flight.seconds * s * (1 - s * s * (6 - 8 * s + 3 * s * s)); camera.position.lerpVectors(flight.a, flight.b, e).addScaledVector(flight.va, v); controls.target.lerpVectors(flight.c, flight.d, e).addScaledVector(flight.vc, v); if (flight.t === 1) { const f = flight; flight = null; f.ready(); } }
     if (shift.distanceTo(goal) > 0.3) { shift.lerp(goal, k); if (shift.distanceTo(goal) <= 0.3) shift.copy(goal); view(); }
     if (Math.abs(camera.fov - lens()) > 0.01) { camera.fov += (lens() - camera.fov) * k; if (Math.abs(camera.fov - lens()) <= 0.01) camera.fov = lens(); camera.updateProjectionMatrix(); }
+    if (zoom) { const d = camera.position.distanceTo(controls.target), next = d + (zoom - d) * (calm.matches ? 1 : 1 - Math.exp(-dt * 9)); camera.position.sub(controls.target).setLength(next).add(controls.target); if (Math.abs(zoom - next) < 0.002 * next) zoom = 0; }
     controls.update(dt);
     camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST)); camera.updateMatrixWorld();         // never through a wall
+    if (dt > 0.001) { pace.subVectors(camera.position, was).divideScalar(gap); paceTo.subVectors(controls.target, wasTo).divideScalar(gap); } const moves = was.distanceToSquared(camera.position) > 1e-9; was.copy(camera.position); wasTo.copy(controls.target); if (moves) veil.hurry(0.18);
     for (const tick of ticks) tick(dt, now / 1000);
-    const print = look(), far = camera.position.distanceTo(controls.target), soft = T.MathUtils.clamp((0.75 - far) / 0.5, 0, 1), sunShare = 0.5 * Math.min(1, shown.sun / 0.15);
-    if (print !== seen) { seen = print; still = now; if (photo.count) { photo.stop(); speed = 1; } }
-    if (!exact) still = now; if (now - still > 180 && photo.done) return;
+    const print = look(), far = camera.position.distanceTo(controls.target); soft = T.MathUtils.clamp((0.75 - far) / 0.5, 0, 1); const sunShare = 0.5 * Math.min(1, shown.sun / 0.15);
+    if (print !== seen) { seen = print; still = now; if (photo.count) { if (!veil.on) { photo.show(); veil.take(calm.matches ? 0 : 0.22); } photo.stop(); speed = 1; } }
+    if (!exact || veil.on) still = now; if (now - still > 180 && photo.done) return;
     if (now - still > 180 && !photo.count && used !== full()) resize(full());
     if (now - still <= 180 || !photo.count) {
       if (now - still <= 180) {
@@ -208,13 +242,14 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
         if (slow > 24 && ratio > 0.75) { ratio *= 0.8; slow = 0; }
         if (used !== Math.min(ratio, full())) resize(Math.min(ratio, full()));
       }
-      aimSun(); if (soft > 0.02) blurred(scene, camera, glb.scene, city, equipment, soft * 0.018); else renderer.render(scene, camera);
+      aimSun(); picture3d(); veil.draw(dt);
       holder.dataset.photo = 'no'; if (now - still <= 180) return; photo.begin(mixed, sunShare);
     }
-    speed = T.MathUtils.clamp(gap < 0.022 ? speed + 1 : gap > 0.05 ? speed - 1 : speed, 1, 6);
-    photo.expose(speed, { blur: soft * 0.007 * far, sunDir: SUN, aim, sunShare, sunShadow: 0.46 * Math.min(1, shown.sun), view });
+    speed = T.MathUtils.clamp(gap < 0.022 ? speed + 0.5 : gap > 0.03 ? speed / 2 : speed, 1, 5);   // never so much work that a tap has to wait
+    photo.expose(Math.floor(speed), { blur: soft * 0.007 * far, sunDir: SUN, aim, sunShare, sunShadow: 0.46 * Math.min(1, shown.sun), view });
     if (photo.done) holder.dataset.photo = 'ready';
   });
-  holder.dataset.status = 'ready';
-  return { T, scene, equipment, camera, controls, renderer, info, state, walls: glb.scene, touch: () => { version++; }, focus, frame, nudge, tick: (f) => { ticks.add(f); return () => ticks.delete(f); }, setLight: (change) => Object.assign(state, change) };
+  /** Prepares every kind of picture once while the loading screen is still up, so the first close-up does not have to wait. */
+  function warm() { mix(); aimSun(); renderer.render(scene, camera); blurred(scene, camera, glb.scene, city, equipment, 0.01); renderer.render(scene, camera); if (exact) { photo.begin(mixed, 0); photo.expose(1, { blur: 0, sunDir: SUN, aim, sunShare: 0, sunShadow: 0, view }); photo.stop(); } holder.dataset.status = 'ready'; }
+  return { T, scene, equipment, camera, controls, renderer, info, state, walls: glb.scene, touch: () => { version++; }, warm, picture: loadPicture, focus, frame, nudge, tick: (f) => { ticks.add(f); return () => ticks.delete(f); }, setLight: (change) => Object.assign(state, change) };
 }

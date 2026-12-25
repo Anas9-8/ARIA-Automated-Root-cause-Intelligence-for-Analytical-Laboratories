@@ -51,7 +51,7 @@ export function createPhoto({ renderer, scene, camera, controls, sun, shade, sha
 
   const v = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(), place = new T.Vector3();
   return {
-    get count() { return n; }, get done() { return n >= EXPOSURES; }, stop() { n = 0; },
+    show() { draw(show, null); }, get count() { return n; }, get done() { return n >= EXPOSURES; }, stop() { n = 0; },
     /** Keeps the quick picture as the first layer, so the change is never a jump. */
     begin(key, sunShare) {
       renderer.getDrawingBufferSize(size); measure(key, sunShare);

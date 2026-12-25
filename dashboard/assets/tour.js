@@ -7,6 +7,8 @@ import { createTags } from './tags.js';
 import { createWall, planText } from './wall.js';
 
 const NS = 'http://www.w3.org/2000/svg', svg = (tag, a, ...c) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); e.append(...c); return e; };
+/** The rooms in the order of the start page, so the last station of one leads to the next. */
+const ROOMS = [['rechnungen', 'Rechnungseingang', 'Invoice intake'], ['labor', 'Virtual Lab', 'Virtual Lab'], ['aria', 'ARIA', 'ARIA'], ['dokumente', 'Document Agent', 'Document Agent'], ['biosamples', 'biosamples', 'biosamples'], ['healthalliance', 'HealthAlliance', 'HealthAlliance']];
 const PLAN = 'M3 4h5v4H3zM12 4h5v4h-5zM12 12h5v4h-5zM8 6h4M14.500 8v4M3 14h9';
 
 /** room: name of the room and of the folder that holds the plan. words(): text on the wall screen { name, question, hint }.
@@ -20,15 +22,16 @@ export function createTour(holder, { room, words, stations: own, cameras, show, 
   const file = () => new URL(`../${room}/prozess.${t('de', 'en')}.bpmn`, import.meta.url).href;
   // the last station of every room is the plan on the wall
   const stations = () => (!plan ? own() : [...own(), { name: t('Bauplan', 'Blueprint'), icon: PLAN, title: t('So ist das Projekt gebaut', 'How this project is built'), text: planText(), link: [t('BPMN-Datei herunterladen', 'Download the BPMN file'), file()] }]);
-  const count = el('p', { class: 'count' }), title = el('h2', { id: 'do' }), text = el('p', { class: 'why' }), fact = el('p', { class: 'fact' }), link = el('a', { class: 'open' }), extra = el('div', { class: 'extra' });
+  const count = el('p', { class: 'count' }), title = el('h2', { id: 'do' }), text = el('p', { class: 'why' }), fact = el('p', { class: 'fact' }), link = el('a', { class: 'open' }), extra = el('div', { class: 'extra' }), further = el('a', { class: 'open further', hidden: true }), after = ROOMS[(ROOMS.findIndex(([r]) => r === room) + 1) % ROOMS.length];
   const button = (id, cls, fn) => el('button', { type: 'button', id, class: cls, onclick: fn }), move = (way) => { const work = inner(way); return work ? piece(work) : go(at + way); }, prev = button('prev', '', () => move(-1)), next = button('next', '', () => move(1)), play = button('play', 'go', () => run()), talk = button('talk', 'talk', () => { talking = !talking; if (talking) speak(); else hush(); draw(); });
-  now.append(el('div', { 'aria-live': 'polite' }, count, title, text, fact), extra, link, el('div', { class: 'play' }, play, prev, next, talk));
+  now.append(el('div', { 'aria-live': 'polite' }, count, title, text, fact), extra, link, el('div', { class: 'play' }, play, prev, next, talk), further);
 
   function draw() {
     const all = stations(), last = all.length - 1; at = Math.min(at, last); const s = all[at];      // a new protocol can have fewer stations
     count.textContent = s.count ?? (at ? `${t('Station', 'Station')} ${at} ${t('von', 'of')} ${last}` : t('Überblick', 'Overview')); title.textContent = s.title || (sorry ? t('Hier fehlen Daten', 'Data is missing here') : ''); text.textContent = s.text || (sorry ? t(...sorry) : '');
     fact.hidden = !s.fact; if (s.fact) { fact.className = `fact ${s.fact[0]}`; fact.textContent = s.fact[1]; }
     extra.replaceChildren(...(s.extra ? [s.extra] : [])); link.hidden = !s.link; if (s.link) { [link.textContent, link.href] = s.link; link.toggleAttribute('download', s.link[1].endsWith('.bpmn')); const out = /^https:/.test(s.link[1]) && !s.link[1].startsWith(location.origin); link.target = out ? '_blank' : ''; link.rel = out ? 'noopener' : ''; }   // a source opens beside the room, not instead of it
+    further.hidden = !(plan && at === last); further.textContent = `${t('Nächster Raum', 'Next room')}: ${t(after[1], after[2])}`; further.href = new URL(`../${after[0]}/`, document.querySelector('link[rel=canonical]').href).href;   // the public address, because the ARIA repository holds only its own room
     prev.textContent = t('Zurück', 'Back'); next.textContent = t('Weiter', 'Next'); prev.disabled = at === 0; next.disabled = at === last;
     play.textContent = running ? t('Anhalten', 'Stop') : at === last ? t('Von vorn', 'Start again') : t('Rundgang starten', 'Start the tour'); talk.textContent = t('Vorlesen', 'Read aloud'); talk.setAttribute('aria-pressed', talking); talk.hidden = !voice();
     route.setAttribute('aria-label', t('Karte des Weges', 'Map of the path'));
@@ -80,7 +83,7 @@ export function createTour(holder, { room, words, stations: own, cameras, show, 
       try {
         const made = await createLab(view, { room, start: { from: views()[0][0], to: views()[0][1] }, onProgress: (p) => load.style.setProperty('--done', p * 0.9) }); await build(made); await document.fonts.ready;
         wall = plan ? await createWall(made, { page: room, words, colour }) : null; motion = createMotion(made); tags = createTags(view, made, places ?? (() => stations().map((s, i) => ({ ...s, n: i, go: () => go(i) })).filter((s) => s.at)));
-        lab = made; createDesk(view, lab); window.lab = lab; holder.dataset.status = 'ready'; await enter(at);
+        made.warm(); lab = made; createDesk(view, lab); window.lab = lab; holder.dataset.status = 'ready'; await enter(at);
       } catch (error) { console.warn('3D room not available:', error); fail(document.createElement('canvas').getContext('webgl2') ? ['Das 3D-Bild konnte nicht geladen werden. Texte und Ergebnisse funktionieren trotzdem.', 'The 3D picture could not be loaded. Texts and results still work.'] : ['Das 3D-Bild läuft auf diesem Gerät nicht. Texte und Ergebnisse funktionieren trotzdem.', 'The 3D picture does not run on this device. Texts and results still work.']); }
     } };
 }

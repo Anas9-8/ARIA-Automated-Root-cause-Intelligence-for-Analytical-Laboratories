@@ -1,13 +1,14 @@
 /* The stage of every room: the scene fills the window, the story stands on the left, everything else lies on top of the picture. */
 .hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.lab{position:relative;height:calc(100dvh - 3.75rem);min-height:600px;overflow:hidden;background:#0c1216;color:#fff;--glass:rgba(9,17,22,.8);--edge:rgba(255,255,255,.18);--go:#58d6b0;--story:22.5rem}
+.lab{position:relative;height:calc(100dvh - 3.75rem);min-height:600px;overflow:hidden;background:#0c1216;color:#fff;--glass:rgba(9,17,22,.86);--edge:rgba(255,255,255,.18);--go:#58d6b0;--story:22.5rem}
 .lab .view{position:absolute;inset:0}
 .lab canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}.lab canvas:active{cursor:grabbing}
-.lab .pane{background:var(--glass);border:1px solid var(--edge);border-radius:14px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.lab .pane{background:var(--glass);border:1px solid var(--edge);border-radius:14px}
 .lab button{color:#fff;cursor:pointer}
 .lab :focus-visible{outline-color:#ffd36b}
-.lab .load{position:absolute;inset:0;display:grid;place-content:center;gap:1rem;text-align:center;font-size:1.2rem;background:#0c1216;transition:opacity .6s;z-index:4}.lab .load i{display:block;width:min(20rem,70vw);height:6px;border-radius:3px;background:#26333a;overflow:hidden}.lab .load i::after{content:"";display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--go);transition:width .3s}
-.lab[data-status=ready] .load{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+/* while a room is loading: its photograph, the same one the visitor flew into */
+.lab .load{position:absolute;inset:0;display:grid;place-content:center;gap:1rem;text-align:center;font-size:1.2rem;text-shadow:0 1px 4px #000,0 0 14px #000;background:#0c1216 center/cover;transition:opacity .7s;z-index:4}.lab .load i{display:block;width:min(20rem,70vw);height:6px;border-radius:3px;background:#26333a;overflow:hidden}.lab .load i::after{content:"";display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--go);transition:width .3s}
+.lab[data-status=ready] .load{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
 /* Without 3D: a photograph of the room, and all panels stay usable. */
 .lab[data-status=failed] .load{z-index:0;background:#0c1216 center/cover}.lab[data-status=failed] .load b{max-width:24rem;margin:0 1rem;padding:.8rem 1rem;border-radius:.8rem;background:rgba(8,14,18,.88);font-size:1.05rem}.lab[data-status=failed] :is(.pad,.desk){display:none}
 /* light switch, top left */
@@ -27,6 +28,8 @@
 .now .talk{grid-column:1/-1;min-height:2.3rem;background:none}.now .talk[aria-pressed=true]{background:var(--go);color:#06231b}
 .now .fact{margin-top:.7rem;padding:.55rem .8rem;border-radius:9px;background:rgba(255,255,255,.12);font-weight:650;font-size:1.06rem;line-height:1.35}.now .fact.ok{background:#12543f}.now .fact.warn{background:#6a4700}.now .fact.bad{background:#85231c}
 .now .open{display:flex;justify-content:center;align-items:center;min-height:2.9rem;margin-top:.8rem;padding:.4rem 1rem;border-radius:9px;background:#fff;color:#0c1216;font-weight:700;font-size:1.05rem;text-decoration:none}.now .open:hover{background:#d8f6ec}
+.lab[data-plan] .now :is(h1,h2){font-size:1.32rem}.lab[data-plan] .now .open,.lab[data-plan] .now .play{margin-top:.55rem}.lab[data-plan] .now .open{min-height:2.5rem}
+.now .further{background:none;color:#fff;border:1px solid var(--edge)}.now .further:hover{background:rgba(255,255,255,.2)}
 .now .extra:empty{display:none}.now .extra .frage{background:none;padding:0;margin:0}.now .extra{margin-top:.7rem}.now .extra .two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.now .extra label{display:block;font-weight:650;margin-bottom:.35rem}.now .extra .row{display:flex;gap:.5rem}.now .extra input{flex:1;min-width:0;min-height:2.75rem;padding:.4rem .7rem;border-radius:9px;border:1px solid var(--edge);background:#0f1a20;color:#fff}.now .extra button{background:#ffd27a;border-color:#ffd27a;color:#1c1300}.now .extra button:hover{background:#ffe2a8}
 /* the visitor's own choice, bottom right: closed it shows the chosen case */
 .side{position:absolute;right:1rem;bottom:8.3rem;width:19rem;padding:0;z-index:2;max-height:calc(100% - 9.3rem);overflow:auto}
