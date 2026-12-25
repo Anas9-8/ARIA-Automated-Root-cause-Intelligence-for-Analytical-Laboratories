@@ -29,7 +29,7 @@ Measured on 400 invented days for each row, with 400 sodium results a day. From 
 
 | Error of the analyser | Noticed on | Patients until the alarm (median) |
 |---|---|---|
-| 0.5 mmol/L | 28 of 400 days | 151 |
+| 0.5 mmol/L | 28 of 400 days | too rarely noticed |
 | 1 mmol/L | 226 of 400 days | 136 |
 | 1.5 mmol/L | 391 of 400 days | 67 |
 | 2 mmol/L | 398 of 400 days | 44 |
