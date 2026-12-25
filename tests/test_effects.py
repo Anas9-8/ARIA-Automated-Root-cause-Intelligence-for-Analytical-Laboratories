@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from src.api.main import app
 from src.effects import compare_conditions
 from src.ingestion.loader import load_qc_data
-from src.mcp.server import call_tool, read_resource
 from src.qc.rules import evaluate_qc_dataframe
 
 client = TestClient(app)
@@ -47,12 +46,6 @@ def test_check_rejects_bad_input(values):
 
 def test_export_and_filters():
     assert client.get("/export.csv").text.count("\n") == 73
-    assert len(client.get("/qc/status", params={"instrument": "COBAS-C311-01"}).json()) == 24
+    assert len(client.get("/qc/status", params={"instrument": "ANALYSER-1"}).json()) == 24
     assert client.get("/qc/status", params={"instrument": "unknown"}).json() == []
 
-
-@pytest.mark.asyncio
-async def test_mcp_tools_answer():
-    assert len(json.loads((await call_tool("get_qc_failures", {}))[0].text)) == 19
-    assert "not found" in (await call_tool("get_instrument_status", {"instrument_id": "X"}))[0].text
-    assert "lab_temp_c" in await read_resource("lab://conditions")

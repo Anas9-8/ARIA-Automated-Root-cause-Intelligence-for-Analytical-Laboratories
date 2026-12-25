@@ -1,0 +1,67 @@
+/* The stage of every room: the scene fills the window, the story stands on the left, everything else lies on top of the picture. */
+.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lab{position:relative;height:calc(100dvh - 3.75rem);min-height:600px;overflow:hidden;background:#0c1216;color:#fff;--glass:rgba(9,17,22,.8);--edge:rgba(255,255,255,.18);--go:#58d6b0;--story:22.5rem}
+.lab .view{position:absolute;inset:0}
+.lab canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}.lab canvas:active{cursor:grabbing}
+.lab .pane{background:var(--glass);border:1px solid var(--edge);border-radius:14px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.lab button{color:#fff;cursor:pointer}
+.lab :focus-visible{outline-color:#ffd36b}
+.lab .load{position:absolute;inset:0;display:grid;place-content:center;gap:1rem;text-align:center;font-size:1.2rem;background:#0c1216;transition:opacity .6s;z-index:4}.lab .load i{display:block;width:min(20rem,70vw);height:6px;border-radius:3px;background:#26333a;overflow:hidden}.lab .load i::after{content:"";display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--go);transition:width .3s}
+.lab[data-status=ready] .load{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+/* Without 3D: a photograph of the room, and all panels stay usable. */
+.lab[data-status=failed] .load{z-index:0;background:#0c1216 center/cover}.lab[data-status=failed] .load b{max-width:24rem;margin:0 1rem;padding:.8rem 1rem;border-radius:.8rem;background:rgba(8,14,18,.88);font-size:1.05rem}.lab[data-status=failed] :is(.pad,.desk){display:none}
+/* light switch, top left */
+.desk{position:absolute;left:1rem;top:1rem;width:var(--story);padding:.5rem;z-index:3}
+.desk .moods{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+.desk .moods button{height:3rem;border-radius:9px;border:2px solid var(--edge);padding:0 0 .2rem;font-size:.98rem;font-weight:650;display:flex;align-items:end;justify-content:center;text-shadow:0 1px 3px #000,0 0 6px #000}
+.desk .moods button[aria-pressed=true]{border-color:#fff}
+.moods [data-mood=tag]{background:linear-gradient(160deg,#bfe4ff,#fff3cf 60%,#7fae8a)}.moods [data-mood=abend]{background:linear-gradient(160deg,#33406f,#ff9a56 60%,#5a2c22)}.moods [data-mood=nacht]{background:linear-gradient(160deg,#050916,#1d3488 65%,#0a1030)}.moods .more{background:rgba(255,255,255,.1)}
+.desk label{display:grid;grid-template-columns:7rem 1fr;align-items:center;font-size:1rem;font-weight:550;margin:.5rem .4rem 0}
+.desk input[type=range]{min-height:1.9rem;padding:0;border:0;background:none;accent-color:#ffd36b}
+.desk .colours{display:flex;gap:.45rem;margin:.6rem .4rem .3rem}.desk .colours button{flex:1;height:2rem;border-radius:50px;border:2px solid var(--edge);background:var(--c)}.desk .colours button[aria-pressed=true]{border-color:#fff}
+/* what happens now */
+.now{position:absolute;left:1rem;top:5.6rem;width:var(--story);max-height:calc(100% - 13.6rem);overflow:auto;padding:1.1rem 1.25rem 1.2rem;z-index:2}
+.now :is(h1,h2){font-size:1.75rem;line-height:1.14;letter-spacing:0;margin:.2rem 0 .55rem;text-wrap:pretty}.now p{margin:0;max-width:none}.now .count{font-size:.98rem;color:#b9c8cf}.now .why{color:#e6eef1;font-size:1.12rem;line-height:1.45;min-height:1.6em}
+.now .hint{margin-top:.5rem;padding:.4rem .75rem;border-radius:7px;background:#5a3c00;color:#ffe3ae;font-weight:600;font-size:1.02rem}
+.now .play{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.8rem}.now button{min-height:2.75rem;padding:.4rem 1rem;border-radius:9px;border:1px solid var(--edge);background:rgba(255,255,255,.1);font-weight:650;font-size:1.02rem}.now button:hover{background:rgba(255,255,255,.22)}.now .go{grid-column:1/-1;order:-1;background:var(--go);color:#06231b;border-color:transparent;font-size:1.12rem}.now .go:hover{background:#7ce6c6}.now button:disabled{opacity:.4;cursor:default}
+.now .talk{grid-column:1/-1;min-height:2.3rem;background:none}.now .talk[aria-pressed=true]{background:var(--go);color:#06231b}
+.now .fact{margin-top:.7rem;padding:.55rem .8rem;border-radius:9px;background:rgba(255,255,255,.12);font-weight:650;font-size:1.06rem;line-height:1.35}.now .fact.ok{background:#12543f}.now .fact.warn{background:#6a4700}.now .fact.bad{background:#85231c}
+.now .open{display:flex;justify-content:center;align-items:center;min-height:2.9rem;margin-top:.8rem;padding:.4rem 1rem;border-radius:9px;background:#fff;color:#0c1216;font-weight:700;font-size:1.05rem;text-decoration:none}.now .open:hover{background:#d8f6ec}
+.now .extra:empty{display:none}.now .extra .frage{background:none;padding:0;margin:0}.now .extra{margin-top:.7rem}.now .extra .two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.now .extra label{display:block;font-weight:650;margin-bottom:.35rem}.now .extra .row{display:flex;gap:.5rem}.now .extra input{flex:1;min-width:0;min-height:2.75rem;padding:.4rem .7rem;border-radius:9px;border:1px solid var(--edge);background:#0f1a20;color:#fff}.now .extra button{background:#ffd27a;border-color:#ffd27a;color:#1c1300}.now .extra button:hover{background:#ffe2a8}
+/* the visitor's own choice, bottom right: closed it shows the chosen case */
+.side{position:absolute;right:1rem;bottom:8.3rem;width:19rem;padding:0;z-index:2;max-height:calc(100% - 9.3rem);overflow:auto}
+.side summary{display:grid;grid-template-columns:1fr auto;gap:.1rem .8rem;align-items:center;padding:.7rem 1rem;cursor:pointer;list-style:none;border-radius:14px}.side summary::-webkit-details-marker{display:none}.side summary:hover{background:rgba(255,255,255,.1)}
+.side .q{font-size:1rem;color:#c6d3d9}.side .chosen{grid-column:1;font-size:1.12rem;line-height:1.25}.side .chosen:empty{display:none}
+.side summary::after{content:"";grid-column:2;grid-row:1/3;width:.7rem;height:.7rem;border:solid #fff;border-width:2.5px 0 0 2.5px;transform:translateY(25%) rotate(45deg);transition:transform .2s}.side[open] summary::after{transform:translateY(-25%) rotate(225deg)}
+.side>:not(summary){margin-inline:1rem}.side>:last-child{margin-bottom:1rem}.side label{font-size:.98rem;font-weight:600}
+.side .choices{display:grid;gap:.35rem}.side .choices button{min-height:2.45rem;padding:.35rem .75rem;border-radius:9px;border:1.5px solid var(--edge);background:rgba(255,255,255,.07);text-align:left;font-weight:600;font-size:1rem;line-height:1.25}.side .choices button:hover{background:rgba(255,255,255,.2)}.side .choices button[aria-pressed=true]{background:var(--go);border-color:var(--go);color:#06231b}
+.side :is(input,textarea,select):not([type=range]){background:#0f1a20;color:#fff;border-color:rgba(255,255,255,.35)}.side input[type=range]{padding:0;border:0;background:none;accent-color:var(--go);min-height:1.9rem}
+.side p{color:#c6d3d9;margin:.6rem 0 0;font-size:.95rem}
+.side .extra{margin-top:.7rem}.side .extra .btn{margin-top:.4rem;background:var(--go);border-color:var(--go);color:#06231b;width:100%;justify-content:center}
+.lab[data-plan] .side{display:none}
+/* arrow pad for people who do not want to drag */
+.pad{position:absolute;right:1rem;bottom:1rem;height:6.6rem;display:grid;grid-template:1fr 1fr/repeat(3,2.7rem);gap:.3rem;padding:.45rem;z-index:2}
+.pad button{border:0;border-radius:9px;background:rgba(255,255,255,.1);font-size:1.15rem;font-weight:700;line-height:1}.pad button:hover{background:rgba(255,255,255,.24)}
+/* names over the things */
+.tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tags button{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:.5rem;padding:.3rem .9rem .3rem .35rem;border-radius:99px;border:1px solid rgba(255,255,255,.55);background:rgba(9,17,22,.82);font-weight:650;font-size:1.12rem;white-space:nowrap}
+.tags i{display:grid;place-content:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--go);color:#06231b;font-style:normal;font-weight:750;font-size:1rem}
+.tags button::after{content:"";position:absolute;left:var(--at,50%);top:100%;width:2px;height:var(--line,1rem);background:rgba(255,255,255,.75)}
+.tags button:hover{background:var(--go);color:#06231b}.tags .away{visibility:hidden}
+/* map of the path */
+.route{position:absolute;left:1rem;right:11.2rem;bottom:1rem;height:6.6rem;padding:.35rem .8rem;z-index:2;overflow-x:auto;overflow-y:hidden}
+.route svg{display:block;height:100%;width:100%;min-width:46rem}
+.route .road{fill:none;stroke:rgba(255,255,255,.22);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.route .gone{stroke:var(--go)}
+.route .stop{cursor:pointer}.route .stop circle{fill:#14242b;stroke:rgba(255,255,255,.55);stroke-width:1.6}.route .stop:hover circle{fill:#2a4753}.route .stop.past circle{fill:#1f6d58;stroke:var(--go)}.route .stop[aria-current] circle{fill:var(--go);stroke:#fff;stroke-width:2.4}.route .stop[aria-current] .ic{stroke:#06231b}
+.route .ic{fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.route text{fill:#e6eef1;font-size:11px;font-weight:600;text-anchor:middle}
+.route .stop:focus{outline:none}.route .stop:focus-visible circle{stroke:#ffd36b;stroke-width:3.5}
+.route.wide svg{max-width:74rem;margin:auto}.route.wide text{font-size:15px;fill:#fff}
+@media(max-width:1180px){.lab{--story:19rem}.now :is(h1,h2){font-size:1.5rem}.side{width:16rem}}
+/* Phones: the picture stays in view, the texts pass below it. Held sideways: picture on the left, texts on the right. */
+@media(max-width:760px),(max-height:520px){.lab{height:auto;min-height:0;overflow:visible;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}.lab .view{position:sticky;top:61px;z-index:3;height:46dvh;min-height:15rem;overflow:hidden}.desk{left:.4rem;top:.4rem;width:calc(100% - .8rem);padding:.35rem}.desk .moods button{height:2.35rem;padding-bottom:0;font-size:.95rem}.pad{left:.4rem;right:.4rem;bottom:.4rem;height:auto;padding:.3rem;grid-template:2.35rem/repeat(6,1fr)}.pad :nth-child(4){order:1}.pad :nth-child(2){order:2}.pad :nth-child(5){order:3}.pad :nth-child(6){order:4}.pad :nth-child(3){order:5}.pad :nth-child(1){order:6}
+.now,.route,.side{position:static;width:auto;max-height:none;border-radius:0;border:0}.route{height:7rem}.tags i~span{display:none}.tags button{padding:.2rem}.tags span:only-child{font-size:.85rem;padding:.1rem .6rem}}
+@media(min-width:761px) and (max-height:520px){.lab{grid-template-columns:58% minmax(0,1fr)}.lab>:not(.view){grid-column:2}.lab .view{grid-column:1;grid-row:1/span 6;align-self:start;height:calc(100dvh - 61px)}}
+/* dark head on pages with a room, so the picture starts at the top */
+.room header.top{background:#0c1216;border-color:#223038}.room header.top a,.room header.top .lang{color:#fff}.room header.top .lang{background:none;border-color:rgba(255,255,255,.5)}.room header.top .lang:hover{background:rgba(255,255,255,.15)}
+/* the plan of the project below the scene */
+.plan{margin:0}.plan img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff}.plan .scroll{overflow-x:auto}.plan .scroll img{min-width:46rem}.plan figcaption{margin-top:.7rem;color:var(--muted)}

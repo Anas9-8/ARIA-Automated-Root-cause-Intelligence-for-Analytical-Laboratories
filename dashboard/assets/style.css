@@ -43,34 +43,10 @@ textarea{resize:vertical}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:.55rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:.88rem;color:var(--muted);font-weight:600}
-/* flow: input -> steps -> outputs */
-.flow{list-style:none;margin:1.5rem 0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2.25rem}
-.flow>li{position:relative;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:1rem}
-.flow>li:not(:last-child)::after{content:"";position:absolute;left:calc(100% + .45rem);top:50%;width:1.1rem;height:.9rem;transform:translateY(-50%);background:var(--main);clip-path:polygon(0 38%,55% 38%,55% 0,100% 50%,55% 100%,55% 62%,0 62%)}
-.flow b{display:block;color:var(--ink);line-height:1.25;margin-bottom:.3rem}.flow span{font-size:.92rem;color:var(--muted);line-height:1.45}
-.flow .io{border-color:var(--main);background:var(--main-soft)}
-.flow .kind,.flow .kind span{color:var(--main);font-weight:600}.flow .kind{display:block;margin-bottom:.2rem}.flow b span{color:inherit;font-size:1rem}
 footer{border-top:1px solid var(--line);padding-block:2rem}
-@media(max-width:860px){.flow{grid-auto-flow:row;gap:2rem}.flow>li:not(:last-child)::after{left:50%;top:calc(100% + 1rem);transform:translate(-50%,-50%) rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .nowrap{white-space:nowrap}
 #summe{margin:1rem 0;min-height:1.6em}#summe:focus{outline:none}
 @media(max-width:560px){header.top a:not(.brand){display:none}
 /* narrow screens: each table row becomes a small block with its column names */
 table.stack thead{display:none}table.stack tr{display:block;border-bottom:1px solid var(--line);padding:.5rem 0}table.stack td{display:flex;justify-content:space-between;gap:1rem;border:0;padding:.2rem 0;text-align:right}table.stack td::before{content:attr(data-label);color:var(--muted);text-align:left}}
-/* 3D stage with a control panel beside it */
-.intro{padding-block:clamp(1.5rem,3vw,2.5rem) 1rem}.intro h1{max-width:20ch;font-size:clamp(1.9rem,4.2vw,3.1rem);max-width:24ch}.intro .lead{margin:0}
-.play{display:grid;grid-template-columns:minmax(0,1fr) clamp(20rem,27vw,25rem);padding:0;border-block:1px solid var(--line);background:radial-gradient(ellipse 75% 65% at 38% 38%,#fff,#e4e9f4 70%,#d5dcec)}
-.stage{position:relative;height:clamp(24rem,calc(100vh - 11rem),46rem);overflow:hidden}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.stage canvas:active{cursor:grabbing}
-.stage-hint{position:absolute;left:1rem;bottom:.8rem;margin:0;padding:.25rem .7rem;border-radius:.4rem;background:rgba(255,255,255,.9);font-size:.88rem;color:#171b34;pointer-events:none}
-.stage-off{display:none}.no3d canvas,.no3d .pins,.no3d .stage-hint{display:none}.no3d .stage-off{display:block;padding:2rem}.stage.no3d{height:auto}
-.pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}.pin{position:absolute;left:0;top:0;padding:.2rem .6rem;border-radius:5px;background:#fff;box-shadow:0 2px 8px #1b235026;font-weight:650;font-size:.9rem;white-space:nowrap}
-.panel{background:#fff;border-left:1px solid var(--line);padding:1rem 1.25rem;overflow:auto;max-height:clamp(24rem,calc(100vh - 11rem),46rem)}
-.steps{list-style:none;margin:1.25rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:.6rem}
-.steps button{width:100%;height:100%;display:flex;flex-direction:column;text-align:left;padding:.85rem .95rem;border:1.5px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;line-height:1.4}
-.steps button:hover{border-color:var(--main)}.steps button[aria-pressed=true]{border-color:var(--main);background:var(--main-soft)}
-.steps b{line-height:1.25;margin-bottom:.25rem}.steps button>span{font-size:.92rem;color:var(--muted)}.steps .kind{color:var(--main)!important;font-weight:650}
-@media(max-width:860px){.play{grid-template-columns:minmax(0,1fr)}.stage{height:min(62vh,26rem)}.panel{border-left:0;border-top:1px solid var(--line);max-height:none}}
-@media(min-width:861px){.intro .wrap{display:grid;grid-template-columns:1.15fr 1fr;gap:var(--gap);align-items:end}.intro h1{margin:0}.intro .lead{font-size:1.1rem}}
-.intro .wrap{width:min(1500px,100%)}

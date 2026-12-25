@@ -26,6 +26,15 @@ export function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Reading aloud: only voices that are installed on the device, so no text is sent anywhere.
+export const voice = () => window.speechSynthesis?.getVoices().find((v) => v.localService && v.lang.startsWith(lang()));
+export function say(text) {
+  speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(text.replace(/µl/g, t('Mikroliter', 'microlitres')).replace(/°C/g, t('Grad', 'degrees')).replace(/\brpm\b/g, t('Umdrehungen pro Minute', 'revolutions per minute')).replace(/(\d) min\b/g, `$1 ${t('Minuten', 'minutes')}`));
+  s.voice = voice(); s.lang = s.voice.lang; s.rate = 0.95; speechSynthesis.speak(s);
+}
+export const hush = () => window.speechSynthesis?.cancel();
+addEventListener('pagehide', hush);
+
 const listeners = [];
 export const onLanguage = (fn) => listeners.push(fn);
 

@@ -1,42 +1,33 @@
-# Tests for the Westgard QC rules engine.
-# Run with: pytest tests/test_qc.py -v
-
+"""Every Westgard rule must react to its own pattern and to nothing else."""
 import pytest
-import pandas as pd
-from src.qc.rules import check_1_3s, check_2_2s, check_R_4s, run_all_westgard_rules
+
+from src.qc.rules import evaluate_series
 
 
-def test_1_3s_detects_outlier():
-    """A z-score above 3.0 must trigger a rejection."""
-    z = pd.Series([0.1, -0.2, 0.3, 3.5, 0.1])
-    violations = check_1_3s(z)
-    assert len(violations) > 0
-    assert violations[0].severity == "rejection"
+@pytest.mark.parametrize("values,status,rules", [
+    ([0.1, -0.5, 0.3, 1.2, -0.8], "PASS", []),
+    ([0.2, 2.1, -0.1], "WARNING", ["1-2s"]),                      # one value beyond 2 SD
+    ([0.1, -0.2, 3.5], "FAIL", ["1-2s", "1-3s"]),                 # one value beyond 3 SD
+    ([0.1, -2.5, -2.8, 0.2], "FAIL", ["1-2s", "2-2s"]),           # two in a row beyond 2 SD
+    ([1.1, 1.2, 1.3, 1.4], "FAIL", ["4-1s"]),                     # four in a row beyond 1 SD
+    ([0.4, 0.2, 0.5, 0.1, 0.6, 0.3, 0.2, 0.4, 0.1, 0.5], "FAIL", ["10x"]),  # ten in a row on one side
+])
+def test_each_rule_finds_its_pattern(values, status, rules):
+    assert evaluate_series(values) == {"status": status, "rules": rules}
 
 
-def test_1_3s_clean_data():
-    """Clean data (all z within 2 SD) must have no rejection."""
-    z = pd.Series([0.1, -0.5, 0.3, 1.2, -0.8])
-    violations = check_1_3s(z)
-    assert len(violations) == 0
+def test_r4s_compares_the_controls_of_one_run():
+    high = [0.1, 0.2, 2.3]
+    assert evaluate_series(high, [(0, 1), (0, 1), (-2.2, 2.3)]) == {"status": "FAIL", "rules": ["1-2s", "R-4s"]}
+    assert evaluate_series(high, [(0, 1), (0, 1), (-1.9, 2.3)]) == {"status": "WARNING", "rules": ["1-2s"]}
+    # high in one run and low in the next one is not R-4s, the rule only counts inside a run
+    assert evaluate_series([0.1, 2.3, -2.2], [(0, 1), (0, 2.3), (-2.2, 0)]) == {"status": "WARNING", "rules": ["1-2s"]}
 
 
-def test_2_2s_consecutive_positive():
-    """Two consecutive z-scores above 2 SD must trigger rejection."""
-    z = pd.Series([0.1, 2.5, 2.8, 0.2])
-    violations = check_2_2s(z)
-    assert any(v.rule == "2-2s" for v in violations)
+def test_values_exactly_on_the_limit_are_allowed():
+    assert evaluate_series([2.0, -2.0])["status"] == "PASS"
+    assert evaluate_series([1.0, 1.0, 1.0, 1.0])["status"] == "PASS"
 
 
-def test_R_4s_large_range():
-    """A range of more than 4 SD between two points must trigger rejection."""
-    z = pd.Series([0.0, 3.0, -1.5])  # range = 3.0 - (-1.5) = 4.5
-    violations = check_R_4s(z)
-    assert any(v.rule == "R-4s" for v in violations)
-
-
-def test_all_rules_run_without_error():
-    """Running all rules on a short series must not raise any exception."""
-    z = pd.Series([0.1, 2.3, -0.2, 1.5, -2.1, 0.8, 1.2, -0.5, 0.3, 2.7])
-    violations = run_all_westgard_rules(z)
-    assert isinstance(violations, list)
+def test_an_old_problem_does_not_count_forever():
+    assert evaluate_series([3.5, 0.1, -0.2, 0.1])["status"] == "PASS"

@@ -1,5 +1,5 @@
 # Run "make start" to install everything and open the dashboard.
-.PHONY: start test data mcp docker
+.PHONY: start test data docker
 
 .venv: requirements.txt
 	python3 -m venv .venv
@@ -15,9 +15,8 @@ test: .venv
 
 data: .venv
 	.venv/bin/python data/synthetic/generate.py
-
-mcp: .venv
-	.venv/bin/python -m src.mcp.server
+	.venv/bin/python -m data.synthetic.patient_day
+	.venv/bin/python -m data.synthetic.page_data
 
 docker:
 	docker compose up --build

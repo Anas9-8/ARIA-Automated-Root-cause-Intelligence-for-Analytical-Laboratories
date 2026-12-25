@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from src.effects import compare_conditions
 from src.ingestion.loader import get_summary, load_qc_data
+from src.qc.patient_mean import Plan, first_alarm, moving_average
 from src.qc.rules import evaluate_qc_dataframe, evaluate_series
 
 DASHBOARD = Path(__file__).resolve().parents[2] / "dashboard"
@@ -65,8 +66,24 @@ class Series(BaseModel):
 
 @app.post("/qc/check")
 def qc_check(series: Series):
-    """Check your own values with the six Westgard rules."""
-    return evaluate_series(pd.Series(series.z_scores))
+    """Check the values of one control level. R-4s is left out here, it needs a second control of the same run."""
+    return evaluate_series(series.z_scores)
+
+
+class Patients(BaseModel):
+    values: list[float] = Field(min_length=1, max_length=5000, description="Patient results in the order they were measured")
+    target: float
+    limit: float = Field(gt=0)
+    window: int = Field(default=50, ge=2, le=500)
+    low: float
+    high: float
+
+
+@app.post("/qc/patients")
+def qc_patients(request: Patients):
+    """Watch the average of the patients between two control samples."""
+    plan = Plan(target=request.target, limit=request.limit, window=request.window, low=request.low, high=request.high)
+    return {"alarm_at": first_alarm(request.values, plan), "averages": moving_average(request.values, plan)}
 
 
 @app.get("/effects")

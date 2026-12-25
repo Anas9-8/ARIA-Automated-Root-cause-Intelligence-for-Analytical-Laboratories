@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="definitions_aria" targetNamespace="https://anas9-8.github.io/aria">
+<bpmn:collaboration id="collaboration_aria"><bpmn:participant id="pool_aria" name="Qualitätskontrolle" processRef="process_aria"/></bpmn:collaboration>
+<bpmn:process id="process_aria" name="Darf das Laborgerät heute messen?" isExecutable="false">
+<bpmn:laneSet id="lanes_aria"><bpmn:lane id="lane_1" name="Analysegerät"><bpmn:flowNodeRef>start</bpmn:flowNodeRef></bpmn:lane><bpmn:lane id="lane_2" name="ARIA (Python, FastAPI)"><bpmn:flowNodeRef>laden</bpmn:flowNodeRef><bpmn:flowNodeRef>j1</bpmn:flowNodeRef><bpmn:flowNodeRef>regeln</bpmn:flowNodeRef><bpmn:flowNodeRef>x1</bpmn:flowNodeRef><bpmn:flowNodeRef>mittel</bpmn:flowNodeRef><bpmn:flowNodeRef>x2</bpmn:flowNodeRef><bpmn:flowNodeRef>frei</bpmn:flowNodeRef><bpmn:flowNodeRef>j2</bpmn:flowNodeRef><bpmn:flowNodeRef>stopp</bpmn:flowNodeRef></bpmn:lane><bpmn:lane id="lane_3" name="Laborteam"><bpmn:flowNodeRef>ursache</bpmn:flowNodeRef><bpmn:flowNodeRef>kontrolle</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
+<bpmn:startEvent id="start" name="Kontrollprobe gemessen"><bpmn:outgoing>flow_1</bpmn:outgoing><bpmn:messageEventDefinition id="start_message"/></bpmn:startEvent>
+<bpmn:scriptTask id="laden" name="Werte laden&#10;(loader.py)"><bpmn:incoming>flow_1</bpmn:incoming><bpmn:outgoing>flow_2</bpmn:outgoing><bpmn:property id="link_daten_1_place" name="__targetRef_placeholder"/><bpmn:dataInputAssociation id="link_daten_1"><bpmn:sourceRef>daten</bpmn:sourceRef><bpmn:targetRef>link_daten_1_place</bpmn:targetRef></bpmn:dataInputAssociation></bpmn:scriptTask>
+<bpmn:dataObjectReference id="daten" name="Messwerte&#10;qc_data.csv" dataObjectRef="daten_object"/><bpmn:dataObject id="daten_object"/>
+<bpmn:exclusiveGateway id="j1"><bpmn:incoming>flow_2</bpmn:incoming><bpmn:incoming>flow_13</bpmn:incoming><bpmn:outgoing>flow_3</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:businessRuleTask id="regeln" name="Sechs Westgard-Regeln&#10;(rules.py)"><bpmn:incoming>flow_3</bpmn:incoming><bpmn:outgoing>flow_4</bpmn:outgoing></bpmn:businessRuleTask>
+<bpmn:exclusiveGateway id="x1" name="Regel verletzt?"><bpmn:incoming>flow_4</bpmn:incoming><bpmn:outgoing>flow_5</bpmn:outgoing><bpmn:outgoing>flow_8</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:scriptTask id="mittel" name="Patientenmittel beobachten&#10;(patient_mean.py)"><bpmn:incoming>flow_5</bpmn:incoming><bpmn:outgoing>flow_6</bpmn:outgoing></bpmn:scriptTask>
+<bpmn:exclusiveGateway id="x2" name="Mittel verschoben?"><bpmn:incoming>flow_6</bpmn:incoming><bpmn:outgoing>flow_7</bpmn:outgoing><bpmn:outgoing>flow_9</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:endEvent id="frei" name="Ergebnisse frei"><bpmn:incoming>flow_7</bpmn:incoming></bpmn:endEvent>
+<bpmn:exclusiveGateway id="j2"><bpmn:incoming>flow_8</bpmn:incoming><bpmn:incoming>flow_9</bpmn:incoming><bpmn:outgoing>flow_10</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:sendTask id="stopp" name="Stopp mit Grund anzeigen&#10;(Dashboard)"><bpmn:incoming>flow_10</bpmn:incoming><bpmn:outgoing>flow_11</bpmn:outgoing></bpmn:sendTask>
+<bpmn:userTask id="ursache" name="Ursache beheben"><bpmn:incoming>flow_11</bpmn:incoming><bpmn:outgoing>flow_12</bpmn:outgoing></bpmn:userTask>
+<bpmn:userTask id="kontrolle" name="Kontrolle wiederholen"><bpmn:incoming>flow_12</bpmn:incoming><bpmn:outgoing>flow_13</bpmn:outgoing></bpmn:userTask>
+<bpmn:sequenceFlow id="flow_1" sourceRef="start" targetRef="laden"/>
+<bpmn:sequenceFlow id="flow_2" sourceRef="laden" targetRef="j1"/>
+<bpmn:sequenceFlow id="flow_3" sourceRef="j1" targetRef="regeln"/>
+<bpmn:sequenceFlow id="flow_4" sourceRef="regeln" targetRef="x1"/>
+<bpmn:sequenceFlow id="flow_5" name="nein" sourceRef="x1" targetRef="mittel"/>
+<bpmn:sequenceFlow id="flow_6" sourceRef="mittel" targetRef="x2"/>
+<bpmn:sequenceFlow id="flow_7" name="nein" sourceRef="x2" targetRef="frei"/>
+<bpmn:sequenceFlow id="flow_8" name="ja" sourceRef="x1" targetRef="j2"/>
+<bpmn:sequenceFlow id="flow_9" name="ja" sourceRef="x2" targetRef="j2"/>
+<bpmn:sequenceFlow id="flow_10" sourceRef="j2" targetRef="stopp"/>
+<bpmn:sequenceFlow id="flow_11" sourceRef="stopp" targetRef="ursache"/>
+<bpmn:sequenceFlow id="flow_12" sourceRef="ursache" targetRef="kontrolle"/>
+<bpmn:sequenceFlow id="flow_13" sourceRef="kontrolle" targetRef="j1"/>
+</bpmn:process>
+<bpmndi:BPMNDiagram id="diagram_aria"><bpmndi:BPMNPlane id="plane_aria" bpmnElement="collaboration_aria">
+<bpmndi:BPMNShape id="pool_aria_di" bpmnElement="pool_aria" isHorizontal="true"><dc:Bounds x="4" y="48" width="1253" height="572"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="lane_1_di" bpmnElement="lane_1" isHorizontal="true"><dc:Bounds x="34" y="48" width="1223" height="120"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="lane_2_di" bpmnElement="lane_2" isHorizontal="true"><dc:Bounds x="34" y="168" width="1223" height="296"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="lane_3_di" bpmnElement="lane_3" isHorizontal="true"><dc:Bounds x="34" y="464" width="1223" height="156"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="145" y="88" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="103" y="132" width="124" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="laden_di" bpmnElement="laden"><dc:Bounds x="89" y="200" width="152" height="96"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="daten_di" bpmnElement="daten"><dc:Bounds x="144" y="368" width="42" height="52"/><bpmndi:BPMNLabel><dc:Bounds x="103" y="424" width="124" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="j1_di" bpmnElement="j1" isMarkerVisible="true"><dc:Bounds x="291" y="229" width="38" height="38"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="regeln_di" bpmnElement="regeln"><dc:Bounds x="416" y="200" width="152" height="96"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="x1_di" bpmnElement="x1" isMarkerVisible="true"><dc:Bounds x="638" y="219" width="58" height="58"/><bpmndi:BPMNLabel><dc:Bounds x="605" y="185" width="124" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="mittel_di" bpmnElement="mittel"><dc:Bounds x="766" y="200" width="152" height="96"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="x2_di" bpmnElement="x2" isMarkerVisible="true"><dc:Bounds x="992" y="219" width="58" height="58"/><bpmndi:BPMNLabel><dc:Bounds x="959" y="185" width="124" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="frei_di" bpmnElement="frei"><dc:Bounds x="1142" y="228" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="1100" y="272" width="124" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="j2_di" bpmnElement="j2" isMarkerVisible="true"><dc:Bounds x="648" y="375" width="38" height="38"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="stopp_di" bpmnElement="stopp"><dc:Bounds x="416" y="346" width="152" height="96"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="ursache_di" bpmnElement="ursache"><dc:Bounds x="416" y="494" width="152" height="96"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="kontrolle_di" bpmnElement="kontrolle"><dc:Bounds x="234" y="494" width="152" height="96"/></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="flow_1_di" bpmnElement="flow_1"><di:waypoint x="165" y="128"/><di:waypoint x="165" y="200"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_2_di" bpmnElement="flow_2"><di:waypoint x="241" y="248"/><di:waypoint x="291" y="248"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_3_di" bpmnElement="flow_3"><di:waypoint x="329" y="248"/><di:waypoint x="416" y="248"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_4_di" bpmnElement="flow_4"><di:waypoint x="568" y="248"/><di:waypoint x="638" y="248"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_5_di" bpmnElement="flow_5"><di:waypoint x="696" y="248"/><di:waypoint x="766" y="248"/><bpmndi:BPMNLabel><dc:Bounds x="701" y="226" width="40" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_6_di" bpmnElement="flow_6"><di:waypoint x="918" y="248"/><di:waypoint x="992" y="248"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_7_di" bpmnElement="flow_7"><di:waypoint x="1050" y="248"/><di:waypoint x="1142" y="248"/><bpmndi:BPMNLabel><dc:Bounds x="1055" y="226" width="40" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_8_di" bpmnElement="flow_8"><di:waypoint x="667" y="277"/><di:waypoint x="667" y="375"/><bpmndi:BPMNLabel><dc:Bounds x="673" y="283" width="24" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_9_di" bpmnElement="flow_9"><di:waypoint x="1021" y="277"/><di:waypoint x="1021" y="394"/><di:waypoint x="686" y="394"/><bpmndi:BPMNLabel><dc:Bounds x="1027" y="283" width="24" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_10_di" bpmnElement="flow_10"><di:waypoint x="648" y="394"/><di:waypoint x="568" y="394"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_11_di" bpmnElement="flow_11"><di:waypoint x="492" y="442"/><di:waypoint x="492" y="494"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_12_di" bpmnElement="flow_12"><di:waypoint x="416" y="542"/><di:waypoint x="386" y="542"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="flow_13_di" bpmnElement="flow_13"><di:waypoint x="310" y="494"/><di:waypoint x="310" y="267"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="link_daten_1_di" bpmnElement="link_daten_1"><di:waypoint x="165" y="368"/><di:waypoint x="165" y="296"/></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

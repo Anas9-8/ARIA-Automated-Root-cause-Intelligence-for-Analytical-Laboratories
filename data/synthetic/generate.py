@@ -1,7 +1,6 @@
-# This file creates fake lab data that looks like real instrument output.
-# We use it because real QC files from hospitals are private.
-# The patterns here are based on real Westgard QC knowledge.
-# Base distributions calibrated against MIMIC-IV Demo dataset (PhysioNet)
+# This file creates invented control results, because real files from laboratories are confidential.
+# Three effects are built in on purpose, so that the program has something to find:
+# later reagent lots, warm rooms and a long time since the last calibration read a little lower.
 
 import numpy as np
 import pandas as pd
@@ -13,11 +12,7 @@ import os
 np.random.seed(42)
 random.seed(42)
 
-# Lab tests with distributions calibrated against MIMIC-IV Demo (PhysioNet, 2023).
-# MIMIC itemids used: Glucose=50931, Creatinine=50912, Potassium=50822,
-# Sodium=50824, ALT=50861, Calcium=50893, Bilirubin=50885.
-# Means converted from MIMIC units (mg/dL, mEq/L) to standard SI units.
-# SDs represent instrument analytical precision, not population variability.
+# Eight common blood tests with invented target values. sd is how much the analyser itself varies.
 TESTS = {
     "Glucose":      {"mean": 6.7,  "sd": 0.25, "unit": "mmol/L", "low": 4.0,  "high": 11.0},
     "Creatinine":   {"mean": 97.0, "sd": 5.0,  "unit": "umol/L", "low": 60.0, "high": 120.0},
@@ -33,7 +28,7 @@ TESTS = {
 QC_LEVELS = {"L1": 0.70, "L2": 1.00, "L3": 1.30}
 
 # Instruments in the lab
-INSTRUMENTS = ["COBAS-C311-01", "COBAS-C311-02", "COBAS-C501-03"]
+INSTRUMENTS = ["ANALYSER-1", "ANALYSER-2", "ANALYSER-3"]
 
 # Reagent lot numbers (each lot can have slightly different performance)
 REAGENT_LOTS = {
@@ -47,30 +42,24 @@ REAGENT_LOTS = {
     "Bilirubin":  ["R-BIL-2024-01", "R-BIL-2024-02"],
 }
 
-# Technician IDs (anonymized)
+# Invented technicians
 TECHNICIANS = ["TECH-A", "TECH-B", "TECH-C", "TECH-D"]
 
 
 def lot_bias(lot_name):
     """
-    Some reagent lots perform slightly worse than others.
-    Lot ending in -02 or -03 may have lower activity.
-    This simulates batch-to-batch variation, a real lab problem.
-    Coefficients kept small so z-scores stay in a realistic range.
+    Invented effect: lots ending in -02 read a little lower, lots ending in -03 a little more.
     """
     if lot_name.endswith("-03"):
-        return np.random.normal(-0.020, 0.005)  # bad lot: 2% lower
+        return np.random.normal(-0.020, 0.005)  # about 2 % lower
     if lot_name.endswith("-02"):
-        return np.random.normal(-0.008, 0.003)  # slightly worse lot
-    return 0.0  # good lot
+        return np.random.normal(-0.008, 0.003)  # about 0.8 % lower
+    return 0.0
 
 
 def temperature_effect(temp_c):
     """
-    High temperature reduces reagent enzyme activity.
-    This is a real cause of QC failures in labs.
-    Enzyme activity drops when lab temperature exceeds 23 degrees.
-    Coefficient reduced so z-scores stay below ±4.0.
+    Invented effect: above 23 °C the analyser reads 1.2 % lower per degree.
     """
     if temp_c > 23.0:
         return -0.012 * (temp_c - 23.0)
@@ -79,9 +68,8 @@ def temperature_effect(temp_c):
 
 def calibration_drift(hours_since_cal):
     """
-    Instruments drift over time after calibration.
-    After 36 hours, drift becomes significant.
-    This is why labs recalibrate every 24 to 48 hours.
+    Invented effect: long after a calibration the analyser reads lower.
+    In this data set it never appears, because every analyser is calibrated each morning.
     """
     if hours_since_cal > 36:
         return np.random.normal(-0.06, 0.02)
@@ -137,9 +125,7 @@ def generate_qc_dataset(n_days=180, output_path="data/synthetic"):
                         # Calculate Z-score (how many SDs from target)
                         z_score = (measured - expected_mean) / test_info["sd"]
 
-                        # Real labs never see z-scores beyond +-4.0.
-                        # Values outside this range mean the instrument has broken,
-                        # not just drifted. We clip here to keep data realistic.
+                        # Cut at 4, so that single extreme values do not hide everything else in the charts.
                         z_score = max(min(z_score, 4.0), -4.0)
 
                         records.append({
@@ -165,7 +151,6 @@ def generate_qc_dataset(n_days=180, output_path="data/synthetic"):
     path = os.path.join(output_path, "qc_data.csv")
     df.to_csv(path, index=False)
     print(f"Generated {len(df)} QC records -> {path}")
-    print("Synthetic data generated using MIMIC-IV calibrated distributions")
     print(f"Z-score range: [{df['z_score'].min():.3f}, {df['z_score'].max():.3f}]")
     return df
 
