@@ -48,13 +48,16 @@ export function createTour(holder, { room, words, stations: own, cameras, show, 
   const speak = () => voice() && say(`${title.textContent}. ${text.textContent} ${fact.hidden ? '' : fact.textContent}`);
   window.speechSynthesis?.addEventListener?.('voiceschanged', () => { talk.hidden = !voice(); });
 
-  /** The part of the picture that no panel covers. On an upright phone the panels lie above and below, on a wide screen on the left and below. */
-  function free() {
+  /** The part of the picture that no panel covers. On an upright phone the panels lie above and below (the arrows below too, or as a block on the left), on a wide screen on the left and below. */
+  function free(size) {
     const box = view.getBoundingClientRect(), r = (q) => { const e = holder.querySelector(q); return e && getComputedStyle(e).position === 'absolute' && e.offsetWidth ? e.getBoundingClientRect() : null; }, left = r('.now'), below = r('.route'), right = Math.min(box.width, ...[side?.open && r('.side'), r('.beside')].filter(Boolean).map((e) => e.left - box.left));
-    if (left && below) return { left: left.right - box.left + 16, right: right - 16, top: 12, bottom: below.top - box.top - 12 };
-    const light = holder.querySelector('.desk .moods')?.getBoundingClientRect(), pad = r('.pad'); return light && pad ? { left: 8, right: Math.min(box.width, (r('.beside')?.left ?? 1e4) - box.left) - 8, top: light.bottom - box.top + 10, bottom: pad.top - box.top - 6 } : null;
+    if (left && below) {
+      const beside = { left: left.right - box.left + 16, right: right - 16, top: 12, bottom: below.top - box.top - 12 }, under = { left: 12, right: right - 12, top: left.bottom - box.top + 12, bottom: beside.bottom }, fits = (f) => Math.min((f.right - f.left) / size[0], (f.bottom - f.top) / size[1]);
+      return room === 'haus' && fits(under) > fits(beside) * 1.1 ? under : beside;   // on an upright tablet the building is larger below the story than beside it
+    }
+    const light = holder.querySelector('.desk .moods')?.getBoundingClientRect(), pad = r('.pad'); const block = pad && pad.height > pad.width; return light && pad ? { left: block ? pad.right - box.left + 6 : 8, right: Math.min(box.width, (r('.beside')?.left ?? 1e4) - box.left) - 8, top: light.bottom - box.top + 10, bottom: (block ? now.getBoundingClientRect().top : pad.top) - box.top - 6 } : null;
   }
-  const isPlan = (i) => plan && i === stations().length - 1, views = () => (typeof cameras === 'function' ? cameras() : cameras), look = (seconds) => lab.frame(near ?? (isPlan(at) || stations()[at].screen ? wall.camera : views()[at]), free(), seconds);
+  const isPlan = (i) => plan && i === stations().length - 1, views = () => (typeof cameras === 'function' ? cameras() : cameras), look = (seconds) => { const view = near ?? (isPlan(at) || stations()[at].screen ? wall.camera : views()[at]); return lab.frame(view, free(view[2]), seconds); };
   side?.addEventListener('toggle', () => lab && look(0.6));
   // Arrows and choice sit right above the story, however long its text is
   new ResizeObserver(() => { holder.style.setProperty('--low', `${now.offsetHeight + route.offsetHeight + 12}px`); }).observe(now);

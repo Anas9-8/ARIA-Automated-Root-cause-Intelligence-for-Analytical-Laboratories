@@ -55,7 +55,7 @@ let scene = null;
 const PLACES = [null, [-0.6, 1.02, 0.17], [-0.15, 1.52, 0], [1.0, 1.46, -0.1], [0.315, 1.66, -0.16], [0.53, 0.93, 0.155]];   // where the names stand in the room
 const tour = createTour($('#lab'), { room: 'aria', cameras: CAMERAS, show: (i) => scene.show(i, current),
   words: () => ({ name: t('ARIA, Qualitätskontrolle im Labor', 'ARIA, quality control in the laboratory'), question: t('Darf dieses Gerät heute messen?', 'May this analyser measure today?'), hint: t('Ein falsches Gerät sieht genauso aus wie ein richtiges.', 'A wrong analyser looks exactly like a correct one.') }),
-  stations: () => (current ? story(current) : NAMES.map(() => ['', ''])).map(([title, text], i) => ({ name: t(...NAMES[i]), icon: NAMES[i][2], at: PLACES[i], title, text, fact: current && i >= 3 ? [{ PASS: 'ok', WARNING: 'warn', FAIL: 'bad' }[current.status], current.title] : null })) });
+  stations: () => (current ? story(current) : NAMES.map(() => ['', ''])).map(([title, text], i) => ({ name: t(...NAMES[i]), icon: NAMES[i][2], at: PLACES[i], gap: i === 3 ? -14 : 18, title, text, fact: current && i >= 3 ? [{ PASS: 'ok', WARNING: 'warn', FAIL: 'bad' }[current.status], current.title] : null })) });
 function render() {
   if (!today.run && today.kind === 'series') return;
   current = work(); scene?.paint(current); $('#lab').dataset.result = current.status;

@@ -164,14 +164,17 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   const at = new T.Vector3(), to = new T.Vector3(), shift = new T.Vector2(), goal = new T.Vector2();
   let wide = 0; const upright = matchMedia('(max-width: 599px), (max-width: 760px) and (min-height: 521px)');   // the same line as in lab.css
   /** Angle of view: some overviews need a wider lens. On an upright phone panels cover the top and bottom, so the angle is measured across. */
-  const lens = () => { const shape = holder.clientWidth / holder.clientHeight; return shape >= 1.2 ? wide || 42 : upright.matches ? Math.min(110, 2 * T.MathUtils.radToDeg(Math.atan((wide ? 0.96 : 0.71) / shape))) : wide ? 74 : 58; };
+  const lens = () => { const shape = holder.clientWidth / holder.clientHeight; return shape >= 1.2 ? wide || 42 : upright.matches ? Math.min(110, 2 * T.MathUtils.radToDeg(Math.atan((wide ? 0.96 : 0.71) / shape))) : wide ? Math.max(74, wide) : 58; };
   /** Starts with the speed the camera already has and lands softly, so a new wish on the way never gives a jolt. */
   function focus(from, target, seconds = 1.4) {
     zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
   }
   /** Flies so close that an area of size [width, height] in metres just fits into the part of the picture without panels. */
   function frame([from, target, size, angle], free, seconds) {
-    wide = angle ?? 0; const W = holder.clientWidth, H = holder.clientHeight, f = free ?? { left: 0, right: W, top: 0, bottom: H }, tall = Math.tan(T.MathUtils.degToRad(lens() / 2));
+    wide = angle ?? 0; const W = holder.clientWidth, H = holder.clientHeight, f = free ?? { left: 0, right: W, top: 0, bottom: H };
+    // The square in front of the building is not endless. Where a narrow screen would need more distance, a wider lens shows the whole house.
+    if (!inside) wide = Math.max(wide, T.MathUtils.radToDeg(2 * Math.atan(Math.max(size[0] / camera.aspect / (f.right - f.left) * W, size[1] / (f.bottom - f.top) * H) / 2 / (ROOM.max.z - 0.4))));
+    const tall = Math.tan(T.MathUtils.degToRad(lens() / 2));
     const away = Math.max(size[0] / 2 / (tall * camera.aspect * (f.right - f.left) / W), size[1] / 2 / (tall * (f.bottom - f.top) / H));
     if (limit === Infinity) limit = Math.min(controls.maxDistance, away * 1.3);   // the wheel goes a little further than the overview, then the page scrolls
     goal.set(W / 2 - (f.left + f.right) / 2, H / 2 - (f.top + f.bottom) / 2);

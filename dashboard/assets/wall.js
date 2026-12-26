@@ -8,9 +8,13 @@ function lines(c, text, width) { const out = ['']; for (const word of text.split
 /** The question of a project, white on dark, as large as it fits. hint may be missing. */
 export function paintQuestion(canvas, { name, question, hint }, colour) {
   const { width: W, height: H } = canvas, c = canvas.getContext('2d'), g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0b1a24'); g.addColorStop(1, '#122c36'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.fillStyle = colour; c.fillRect(120, 150, 16, H - 300); c.textBaseline = 'alphabetic'; c.font = `650 62px ${FONT}`; c.fillText(name, 190, 205);
-  let size = 172, rows; do { size -= 6; c.font = `760 ${size}px ${FONT}`; rows = lines(c, question, W - 330); } while (rows.length * size * 1.08 > H - 560 || rows.some((r) => c.measureText(r).width > W - 330));
-  c.fillStyle = '#fff'; rows.forEach((r, i) => c.fillText(r, 190, 270 + size * (0.86 + i * 1.08))); c.fillStyle = '#c7dbe3'; c.font = `500 64px ${FONT}`; if (hint) lines(c, hint, W - 330).slice(0, 2).forEach((r, i) => c.fillText(r, 190, 270 + size * (0.5 + rows.length * 1.08) + 60 + i * 78));
+  const wide = W - 330, fit = (weight, from, to, text) => { let size = from + 2; do { size -= 2; c.font = `${weight} ${size}px ${FONT}`; } while (size > to && c.measureText(text).width > wide); };
+  c.fillStyle = colour; c.fillRect(120, 140, 16, H - 260); c.textBaseline = 'alphabetic'; fit(650, 86, 56, name); c.fillText(name, 190, 215);
+  let size = 172, rows; do { size -= 6; c.font = `760 ${size}px ${FONT}`; rows = lines(c, question, wide); } while (rows.length * size * 1.08 > H - 590 || rows.some((r) => c.measureText(r).width > wide));
+  c.fillStyle = '#fff'; rows.forEach((r, i) => c.fillText(r, 190, 270 + size * (0.86 + i * 1.08))); if (!hint) return;
+  // the sentence below it, as large as the rest of the screen allows
+  const top = 300 + size * rows.length * 1.08; let small = 98, more; do { small -= 4; c.font = `560 ${small}px ${FONT}`; more = lines(c, hint, wide); } while (small > 62 && top + more.length * small * 1.18 > H - 110);
+  c.fillStyle = '#dbe8ee'; more.slice(0, 3).forEach((r, i) => c.fillText(r, 190, top + small * (0.95 + i * 1.18)));
 }
 
 /** words(): { name, question, hint }. page: folder of the project, there lies its plan. */

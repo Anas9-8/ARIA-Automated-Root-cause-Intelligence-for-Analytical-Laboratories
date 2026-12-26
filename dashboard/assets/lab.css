@@ -47,8 +47,8 @@
 .pad button{border:0;border-radius:9px;background:rgba(255,255,255,.1);font-size:1.15rem;font-weight:700;line-height:1}.pad button:hover{background:rgba(255,255,255,.24)}
 /* names over the things */
 .tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.tags button{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:.5rem;padding:.3rem .9rem .3rem .35rem;border-radius:99px;border:1px solid rgba(255,255,255,.55);background:rgba(9,17,22,.82);font-weight:650;font-size:1.12rem;white-space:nowrap}
-.tags i{display:grid;place-content:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--go);color:#06231b;font-style:normal;font-weight:750;font-size:1rem}
+.tags button{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:.5rem;padding:.32rem 1rem .32rem .38rem;border-radius:99px;border:1px solid rgba(255,255,255,.7);background:rgba(9,17,22,.88);font-weight:700;font-size:1.32rem;white-space:nowrap}
+.tags i{display:grid;place-content:center;width:2rem;height:2rem;border-radius:50%;background:var(--go);color:#06231b;font-style:normal;font-weight:750;font-size:1.15rem}
 .tags button::after{content:"";position:absolute;left:var(--at,50%);top:100%;width:2px;height:var(--line,1rem);background:rgba(255,255,255,.75)}
 .tags button:hover{background:var(--go);color:#06231b}.tags .away{visibility:hidden}
 /* map of the path */
@@ -70,7 +70,7 @@
 .pad{left:.4rem;right:auto;bottom:calc(var(--low,15rem) + .75rem);height:2.9rem;padding:.25rem;gap:.2rem;grid-template:1fr/repeat(6,1.95rem)}.pad button{font-size:1.05rem}.pad :nth-child(4){order:1}.pad :nth-child(2){order:2}.pad :nth-child(5){order:3}.pad :nth-child(6){order:4}.pad :nth-child(3){order:5}.pad :nth-child(1){order:6}
 .side{right:.4rem;left:14.1rem;width:auto;bottom:calc(var(--low,15rem) + .75rem);max-height:calc(100% - var(--low,15rem) - 4.6rem);border-radius:14px;z-index:3}.side:not([open]){height:2.9rem;overflow:hidden}.side:not([open]) summary{padding:.2rem .6rem;height:100%;gap:0 .4rem;align-content:center}.side:not([open]) :is(.q,.chosen){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.side .q{font-size:.78rem}.side .chosen{font-size:.92rem;min-width:0}.side summary{grid-template-columns:minmax(0,1fr) auto}
 .side[open]{left:.4rem;background:#0a1318}.side .choices button{min-height:2.75rem}
-.tags button{padding:.12rem .55rem .12rem .15rem;gap:.3rem;font-size:.84rem}.tags i{width:1.35rem;height:1.35rem;font-size:.82rem}.tags span:only-child{padding:.1rem .4rem}}
+.tags button{padding:.12rem .6rem .12rem .15rem;gap:.3rem;font-size:.93rem}.tags i{width:1.4rem;height:1.4rem;font-size:.86rem}.tags span:only-child{padding:.1rem .4rem}}
 @media(max-width:599px) and (max-height:739px){.now .count:not(.keep){display:none}}
 @media(max-width:379px){.now .play{grid-template-columns:auto 1fr auto 2.75rem}.now .talk{font-size:0!important;background:center/1.35rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'/%3E%3C/svg%3E")}.now .talk[aria-pressed=true]{background-color:#1f6d58}}
 /* Held sideways: story on the left, map below, arrows and choice on the right, all a little smaller. */
@@ -79,7 +79,7 @@
 .now .play{grid-template-columns:auto 1fr auto 2.4rem;gap:.3rem;position:sticky;bottom:-.5rem;margin:.35rem -.7rem -.5rem;padding:.3rem .7rem .5rem;background:#0a1318}.now .play button{min-height:2.3rem;padding:.15rem .5rem;font-size:.86rem;line-height:1.1}.now .play .go{grid-column:auto;order:0;font-size:.88rem}#prev{order:-1}.now .talk{grid-column:auto;order:1;min-height:0;font-size:0!important;background:center/1.35rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'/%3E%3C/svg%3E")}.now .talk[aria-pressed=true]{background-color:#1f6d58}.now .open{min-height:2.3rem;margin-top:.35rem;font-size:.9rem}
 .route{left:.4rem;right:8.2rem;bottom:.4rem;height:4.1rem;padding:.15rem .4rem;overflow:hidden}.route svg{min-width:0}.pad{right:.4rem;bottom:.4rem;height:4.1rem;padding:.25rem;gap:.2rem;grid-template:1fr 1fr/repeat(3,2.2rem)}
 .side{right:.4rem;bottom:4.9rem;width:12rem;max-height:calc(100% - 5.3rem);z-index:3}.side[open]{width:17rem}.side summary{padding:.25rem .7rem;grid-template-columns:minmax(0,1fr) auto}.side:not([open]) :is(.q,.chosen){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.side .q{font-size:.8rem}.side .chosen{font-size:.92rem}
-.tags button{padding:.12rem .55rem .12rem .15rem;gap:.3rem;font-size:.84rem}.tags i{width:1.35rem;height:1.35rem;font-size:.82rem}.tags span:only-child{padding:.1rem .4rem}}
+.tags button{padding:.12rem .6rem .12rem .15rem;gap:.3rem;font-size:.93rem}.tags i{width:1.4rem;height:1.4rem;font-size:.86rem}.tags span:only-child{padding:.1rem .4rem}}
 /* the map in true size for narrow screens: every name stays readable, above and below in turn */
 .route.near svg{min-width:0;max-width:none}.route.near text{font-size:min(11px,3vw);font-weight:650}
 /* dark head on pages with a room, so the picture starts at the top */
