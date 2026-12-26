@@ -139,7 +139,8 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   scene.add(glb.scene);
 
   // The sun again as a real light, only for the equipment and its shadow on the bench
-  const sun = new T.DirectionalLight(0xffffff, 0); const SUN = new T.Vector3(...info.sun).normalize(); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.bias = -0.0002; sun.target.position.set(0, 0.9, 0); scene.add(sun, sun.target);
+  if (small) renderer.transmissionResolutionScale = 0.5;   // phones have less graphics memory: what is seen through glass, shadows and mirrored things are drawn smaller there
+  const sun = new T.DirectionalLight(0xffffff, 0); const SUN = new T.Vector3(...info.sun).normalize(); sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.radius = 3; sun.shadow.bias = -0.0002; sun.target.position.set(0, 0.9, 0); scene.add(sun, sun.target);
   const lamp = new T.DirectionalLight(0xffffff, 0); lamp.position.set(0.3, 3, 1.1); lamp.target.position.set(0, 0.9, 0); scene.add(lamp, lamp.target);
   const shade = new T.Mesh(new T.PlaneGeometry(3.18, 0.98), new T.ShadowMaterial({ opacity: 0.4 })); shade.rotation.x = -Math.PI / 2; shade.position.y = 0.9006; shade.receiveShadow = true; shade.visible = inside;
   const equipment = new T.Group(); equipment.add(shade); scene.add(equipment); const blurred = createBlur(renderer);
@@ -161,7 +162,9 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   // Camera flights: closer to where something happens
   let flight = null, limit = Infinity, zoom = 0; const was = camera.position.clone(), wasTo = controls.target.clone(), pace = new T.Vector3(), paceTo = new T.Vector3();   // how fast the camera and its aim move right now
   const at = new T.Vector3(), to = new T.Vector3(), shift = new T.Vector2(), goal = new T.Vector2();
-  let wide = 0; const lens = () => (holder.clientWidth / holder.clientHeight < 1.2 ? (wide ? 74 : 58) : wide || 42);   // angle of view: some overviews and every phone need a wider lens
+  let wide = 0; const upright = matchMedia('(max-width: 599px), (max-width: 760px) and (min-height: 521px)');   // the same line as in lab.css
+  /** Angle of view: some overviews need a wider lens. On an upright phone panels cover the top and bottom, so the angle is measured across. */
+  const lens = () => { const shape = holder.clientWidth / holder.clientHeight; return shape >= 1.2 ? wide || 42 : upright.matches ? Math.min(110, 2 * T.MathUtils.radToDeg(Math.atan((wide ? 0.96 : 0.71) / shape))) : wide ? 74 : 58; };
   /** Starts with the speed the camera already has and lands softly, so a new wish on the way never gives a jolt. */
   function focus(from, target, seconds = 1.4) {
     zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
@@ -208,7 +211,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     things = h; return `${view} ${h} ${mixed}`;
   }
   const veil = createVeil(renderer);
-  const photo = createPhoto({ renderer, scene, camera, controls, sun, shade, shared, bench: inside, room: () => mirror.texture, walls: glb.scene, city, equipment });
+  const photo = createPhoto({ small, renderer, scene, camera, controls, sun, shade, shared, bench: inside, room: () => mirror.texture, walls: glb.scene, city, equipment });
   const exact = renderer.extensions.has('EXT_color_buffer_float');   // some old phones only show the quick picture
   const ticks = new Set(), full = () => Math.min(devicePixelRatio, 2, Math.sqrt(5e6 / Math.max(1, holder.clientWidth * holder.clientHeight)));
   const LEAST = new T.Vector3(0.3, 0.35, 0.9), MOST = new T.Vector3(0.3, 0.2, 0.3);   // distance to the walls

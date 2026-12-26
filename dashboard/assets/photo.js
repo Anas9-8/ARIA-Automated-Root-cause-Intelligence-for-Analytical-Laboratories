@@ -7,7 +7,7 @@ const EXPOSURES = 192, WIDE = 48, HIGH = 24;
 const part = (n, base) => { let f = 1, r = 0; for (let i = n + 1; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base); } return r; };   // evenly spread numbers from 0 to 1
 const bright = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-export function createPhoto({ renderer, scene, camera, controls, sun, shade, shared, bench, room, walls, city, equipment }) {
+export function createPhoto({ small: phone, renderer, scene, camera, controls, sun, shade, shared, bench, room, walls, city, equipment }) {
   const options = { type: T.HalfFloatType, generateMipmaps: false }, one = new T.WebGLRenderTarget(4, 4, options), exact = { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }, small = new T.WebGLRenderTarget(WIDE, HIGH, { type: T.FloatType, depthBuffer: false });
   let sum = new T.WebGLRenderTarget(4, 4, exact), next = new T.WebGLRenderTarget(4, 4, exact);   // many small steps need exact numbers, otherwise walls get stripes
   one.texture.colorSpace = T.SRGBColorSpace; one.isXRRenderTarget = true;   // same colours in this picture as on the screen
@@ -55,7 +55,7 @@ export function createPhoto({ renderer, scene, camera, controls, sun, shade, sha
     /** Keeps the quick picture as the first layer, so the change is never a jump. */
     begin(key, sunShare) {
       renderer.getDrawingBufferSize(size); measure(key, sunShare);
-      if (one.width !== size.x || one.height !== size.y || !quick) { one.setSize(size.x, size.y); sum.setSize(size.x, size.y); next.setSize(size.x, size.y); image.setSize(size.x, size.y); quick?.dispose(); quick = new T.FramebufferTexture(size.x, size.y); show.uniforms.quick.value = quick; }
+      if (one.width !== size.x || one.height !== size.y || !quick) { one.setSize(size.x, size.y); sum.setSize(size.x, size.y); next.setSize(size.x, size.y); image.setSize(...(phone ? [size.x >> 1, size.y >> 1] : [size.x, size.y])); quick?.dispose(); quick = new T.FramebufferTexture(size.x, size.y); show.uniforms.quick.value = quick; }
       renderer.copyFramebufferToTexture(quick); mirror(); renderer.setRenderTarget(sum); renderer.clear(); renderer.setRenderTarget(null);
     },
     expose(times, { blur, sunDir, aim, sunShare, sunShadow, view }) {

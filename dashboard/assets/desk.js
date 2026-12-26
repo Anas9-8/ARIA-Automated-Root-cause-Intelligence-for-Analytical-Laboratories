@@ -16,7 +16,7 @@ export function createDesk(view, lab) {
     for (const i of desk.querySelectorAll('input')) i.value = lab.state[i.name];
   }
   function draw() {
-    desk.setAttribute('aria-label', t('Licht', 'Light'));
+    desk.setAttribute('aria-label', t('Licht', 'Light')); desk.toggleAttribute('data-open', open);
     desk.replaceChildren(
       el('div', { class: 'moods' }, ...Object.entries(NAMES).map(([id, n]) => el('button', { type: 'button', 'data-mood': id, onclick: () => change({ ...MOODS[id], ...(id === 'abend' ? evening : { colour: evening.colour }) }, id) }, t(...n))),
         el('button', { type: 'button', class: 'more', 'aria-expanded': String(open), onclick: () => { open = !open; draw(); desk.querySelector('.more').focus(); } }, open ? t('Zu', 'Close') : t('Regler', 'Adjust'))),

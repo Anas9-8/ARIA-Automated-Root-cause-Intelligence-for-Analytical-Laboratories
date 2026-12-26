@@ -17,7 +17,8 @@ const PLAN = 'M3 4h5v4H3zM12 4h5v4h-5zM12 12h5v4h-5zM8 6h4M14.500 8v4M3 14h9';
  *  For scenes with small steps inside a station: before(i) runs first, inner(+1 or -1) returns the work for the next small step or null, places() gives other names over the things. plan: the last station shows the plan on the wall screen. */
 export function createTour(holder, { room, words, stations: own, cameras, show, colour, before = () => {}, inner = () => null, places, plan = true }) {
   const view = holder.querySelector('.view'), now = el('section', { class: 'now pane', id: 'now' }), route = el('nav', { class: 'route wide pane', id: 'route' }); view.after(now, route);
-  const side = holder.querySelector('.side'); if (side) side.open = matchMedia('(max-width: 760px), (max-height: 520px)').matches;
+  const side = holder.querySelector('.side'), phone = matchMedia('(max-width: 760px), (max-height: 520px)'); if (side) side.open = false;
+  side?.addEventListener('click', (e) => { if (phone.matches && e.target.closest('.choices button')) side.open = false; });   // on a phone the list lies over the room, so it makes way
   let at = 0, running = false, talking = false, lab = null, turn = 0, wall = null, tags = null, motion = null, near = null, sorry = null;
   const file = () => new URL(`../${room}/prozess.${t('de', 'en')}.bpmn`, import.meta.url).href;
   // the last station of every room is the plan on the wall
@@ -28,16 +29,17 @@ export function createTour(holder, { room, words, stations: own, cameras, show, 
 
   function draw() {
     const all = stations(), last = all.length - 1; at = Math.min(at, last); const s = all[at];      // a new protocol can have fewer stations
-    count.textContent = s.count ?? (at ? `${t('Station', 'Station')} ${at} ${t('von', 'of')} ${last}` : t('Überblick', 'Overview')); title.textContent = s.title || (sorry ? t('Hier fehlen Daten', 'Data is missing here') : ''); text.textContent = s.text || (sorry ? t(...sorry) : '');
+    count.classList.toggle('keep', Boolean(s.count) && plan); count.textContent = s.count ?? (at ? `${t('Station', 'Station')} ${at} ${t('von', 'of')} ${last}` : t('Überblick', 'Overview')); title.textContent = s.title || (sorry ? t('Hier fehlen Daten', 'Data is missing here') : ''); text.textContent = s.text || (sorry ? t(...sorry) : '');
     fact.hidden = !s.fact; if (s.fact) { fact.className = `fact ${s.fact[0]}`; fact.textContent = s.fact[1]; }
     extra.replaceChildren(...(s.extra ? [s.extra] : [])); link.hidden = !s.link; if (s.link) { [link.textContent, link.href] = s.link; link.toggleAttribute('download', s.link[1].endsWith('.bpmn')); const out = /^https:/.test(s.link[1]) && !s.link[1].startsWith(location.origin); link.target = out ? '_blank' : ''; link.rel = out ? 'noopener' : ''; }   // a source opens beside the room, not instead of it
     further.hidden = !(plan && at === last); further.textContent = `${t('Nächster Raum', 'Next room')}: ${t(after[1], after[2])}`; further.href = new URL(`../${after[0]}/`, document.querySelector('link[rel=canonical]').href).href;   // the public address, because the ARIA repository holds only its own room
     prev.textContent = t('Zurück', 'Back'); next.textContent = t('Weiter', 'Next'); prev.disabled = at === 0; next.disabled = at === last;
     play.textContent = running ? t('Anhalten', 'Stop') : at === last ? t('Von vorn', 'Start again') : t('Rundgang starten', 'Start the tour'); talk.textContent = t('Vorlesen', 'Read aloud'); talk.setAttribute('aria-pressed', talking); talk.hidden = !voice();
     route.setAttribute('aria-label', t('Karte des Weges', 'Map of the path'));
-    const Wd = 900, x = (i) => 62 + (i * (Wd - 124)) / last, y = (i) => (i % 2 ? 24 : 42), road = (n) => Array.from({ length: n + 1 }, (_, i) => (i ? `C${(x(i - 1) + x(i)) / 2} ${y(i - 1)} ${(x(i - 1) + x(i)) / 2} ${y(i)} ${x(i)} ${y(i)}` : `M${x(0)} ${y(0)}`)).join('');
-    const focused = document.activeElement?.closest?.('.stop')?.dataset.i, map = svg('svg', { viewBox: `0 0 ${Wd} 88` }, svg('path', { class: 'road', d: road(last) }), svg('path', { class: 'road gone', d: road(at) }));
-    all.forEach((p, i) => { const g = svg('g', { class: `stop${i < at ? ' past' : ''}`, transform: `translate(${x(i)} ${y(i)})`, role: 'button', tabindex: 0, 'data-i': i, 'aria-label': p.name }, svg('circle', { r: i === at ? 20 : 17 }), svg('path', { class: 'ic', d: p.icon, transform: 'translate(-10 -10)' }), svg('text', { y: 38 }, p.name)); if (i === at) g.setAttribute('aria-current', 'step'); g.addEventListener('click', () => go(i)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(i); } }); map.append(g); });
+    const slim = route.clientWidth > 60 && route.clientWidth < 600, Wd = slim ? Math.round(route.clientWidth - 10) : 900, edge = slim ? 24 : 62, big = slim ? Math.max(6, Math.min(17, (Wd - 48) / last / 2 - 2)) : 17; route.classList.toggle('near', Boolean(slim));
+    const x = (i) => edge + (i * (Wd - 2 * edge)) / last, y = (i) => (slim ? (i % 2 ? 34 : 44) : i % 2 ? 24 : 42), label = (i) => (slim && i % 2 ? -big - 5 : slim ? big + 14 : 38), side0 = (i) => (slim && i === 0 ? { x: -edge + 1, style: 'text-anchor:start' } : slim && i === last ? { x: edge - 1, style: 'text-anchor:end' } : {}), road = (n) => Array.from({ length: n + 1 }, (_, i) => (i ? `C${(x(i - 1) + x(i)) / 2} ${y(i - 1)} ${(x(i - 1) + x(i)) / 2} ${y(i)} ${x(i)} ${y(i)}` : `M${x(0)} ${y(0)}`)).join('');
+    const focused = document.activeElement?.closest?.('.stop')?.dataset.i, map = svg('svg', { viewBox: `0 0 ${Wd} ${slim ? 80 : 88}` }, svg('path', { class: 'road', d: road(last) }), svg('path', { class: 'road gone', d: road(at) }));
+    all.forEach((p, i) => { const g = svg('g', { class: `stop${i < at ? ' past' : ''}`, transform: `translate(${x(i)} ${y(i)})`, role: 'button', tabindex: 0, 'data-i': i, 'aria-label': p.name }, svg('circle', { r: i === at ? big + (slim ? 1 : 3) : big }), svg('path', { class: 'ic', d: p.icon, transform: slim ? 'scale(.85) translate(-10 -10)' : 'translate(-10 -10)' }), svg('text', { y: label(i), ...side0(i) }, (slim && p.short) || p.name)); if (i === at) g.setAttribute('aria-current', 'step'); g.addEventListener('click', () => go(i)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(i); } }); map.append(g); });
     route.replaceChildren(map); if (focused != null) map.querySelector(`[data-i="${focused}"]`)?.focus({ preventScroll: true }); if (map.clientWidth > route.clientWidth) route.scrollTo({ left: (x(at) / Wd) * map.clientWidth - route.clientWidth / 2, behavior: 'smooth' });
     tags?.draw();
     // the closed panel shows which case is chosen; a message about a problem opens it
@@ -46,14 +48,17 @@ export function createTour(holder, { room, words, stations: own, cameras, show, 
   const speak = () => voice() && say(`${title.textContent}. ${text.textContent} ${fact.hidden ? '' : fact.textContent}`);
   window.speechSynthesis?.addEventListener?.('voiceschanged', () => { talk.hidden = !voice(); });
 
-  /** The part of the picture that no panel covers. On a phone the texts are below the picture, only the two rows of buttons are in it. */
+  /** The part of the picture that no panel covers. On an upright phone the panels lie above and below, on a wide screen on the left and below. */
   function free() {
     const box = view.getBoundingClientRect(), r = (q) => { const e = holder.querySelector(q); return e && getComputedStyle(e).position === 'absolute' && e.offsetWidth ? e.getBoundingClientRect() : null; }, left = r('.now'), below = r('.route'), right = Math.min(box.width, ...[side?.open && r('.side'), r('.beside')].filter(Boolean).map((e) => e.left - box.left));
     if (left && below) return { left: left.right - box.left + 16, right: right - 16, top: 12, bottom: below.top - box.top - 12 };
-    const light = holder.querySelector('.desk .moods')?.getBoundingClientRect(), pad = r('.pad'); return light && pad ? { left: 8, right: box.width - 8, top: light.bottom - box.top + 10, bottom: pad.top - box.top - 6 } : null;
+    const light = holder.querySelector('.desk .moods')?.getBoundingClientRect(), pad = r('.pad'); return light && pad ? { left: 8, right: Math.min(box.width, (r('.beside')?.left ?? 1e4) - box.left) - 8, top: light.bottom - box.top + 10, bottom: pad.top - box.top - 6 } : null;
   }
   const isPlan = (i) => plan && i === stations().length - 1, views = () => (typeof cameras === 'function' ? cameras() : cameras), look = (seconds) => lab.frame(near ?? (isPlan(at) || stations()[at].screen ? wall.camera : views()[at]), free(), seconds);
   side?.addEventListener('toggle', () => lab && look(0.6));
+  // Arrows and choice sit right above the story, however long its text is
+  new ResizeObserver(() => { holder.style.setProperty('--low', `${now.offsetHeight + route.offsetHeight + 12}px`); }).observe(now);
+  let width = 0; new ResizeObserver(() => { if (route.clientWidth > 60 && Math.abs(route.clientWidth - width) > 4) { width = route.clientWidth; draw(); } }).observe(route);
   let again; new ResizeObserver(() => { clearTimeout(again); again = setTimeout(() => lab && look(0.3), 200); }).observe(view);
   async function enter(i) {
     const mine = ++turn; at = i; near = null; before(i); holder.dataset.station = i; holder.dataset.moving = 'yes'; holder.toggleAttribute('data-plan', isPlan(i)); draw(); if (talking) speak();
