@@ -71,11 +71,11 @@ function createBlur(renderer) {
       #include <colorspace_fragment>
     }` });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), soften), flat = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), size = new T.Vector2(); flat.add(quad);
-  return (scene, camera, room, city, equipment, amount) => {
-    renderer.getDrawingBufferSize(size); const w = Math.ceil(size.x / 2), h = Math.ceil(size.y / 2); if (a.width !== w || a.height !== h) { a.setSize(w, h); b.setSize(w, h); }
+  return (scene, camera, room, city, equipment, amount, out = null) => {
+    if (out) size.set(out.width, out.height); else renderer.getDrawingBufferSize(size); const w = Math.ceil(size.x / 2), h = Math.ceil(size.y / 2); if (a.width !== w || a.height !== h) { a.setSize(w, h); b.setSize(w, h); }
     const wanted = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; equipment.visible = false; renderer.setRenderTarget(a); renderer.render(scene, camera); equipment.visible = true; renderer.shadowMap.needsUpdate = wanted;
     soften.uniforms.reach.value.set((amount * h) / w, amount); quad.material = soften; renderer.setRenderTarget(b); renderer.render(flat, eye);
-    show.uniforms.px.value.set(0.7 / w, 0.7 / h); quad.material = show; renderer.setRenderTarget(null); renderer.render(flat, eye);
+    show.uniforms.px.value.set(0.7 / w, 0.7 / h); quad.material = show; renderer.setRenderTarget(out); renderer.render(flat, eye);
     city.visible = room.visible = false; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true; city.visible = room.visible = true;
   };
 }
@@ -101,7 +101,7 @@ export const clear = (material, edge = 0.9) => { material.onBeforeCompile = (s) 
 
 export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95], to: [0, 1.2, 0] }, onProgress = () => {} }) {
   const base = new URL(`./rooms/${room}/`, import.meta.url), canvas = holder.querySelector('canvas');
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: matchMedia('(max-width: 900px), (pointer: coarse)').matches, powerPreference: 'high-performance' });
   renderer.toneMapping = T.CustomToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;   // only when something that throws a shadow has moved
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(40, 1, 0.02, 60);
   const controls = new T.OrbitControls(camera, canvas);
@@ -166,8 +166,8 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   /** Angle of view: some overviews need a wider lens. On an upright phone panels cover the top and bottom, so the angle is measured across. */
   const lens = () => { const shape = holder.clientWidth / holder.clientHeight; return shape >= 1.2 ? wide || 42 : upright.matches ? Math.min(110, 2 * T.MathUtils.radToDeg(Math.atan((wide ? 0.96 : 0.71) / shape))) : wide ? Math.max(74, wide) : 58; };
   /** Starts with the speed the camera already has and lands softly, so a new wish on the way never gives a jolt. */
-  function focus(from, target, seconds = 1.4) {
-    settle(); zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
+  function focus(from, target, seconds = 1.4, keep = false) {
+    plain(); if (!keep) want.set(0, 0); zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
   }
   /** Flies so close that an area of size [width, height] in metres just fits into the part of the picture without panels. */
   function frame([from, target, size, angle], free, seconds) {
@@ -182,33 +182,34 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   }
   /** One small step for the arrow buttons and keys. */
   function nudge(x, y, closer = 0) {
+    plain();
     const aimAt = (flight?.d ?? controls.target).clone(), s = new T.Spherical().setFromVector3(at.copy(flight?.b ?? camera.position).sub(aimAt));   // several quick steps add up
     s.theta = T.MathUtils.clamp(s.theta + x * 0.28, controls.minAzimuthAngle, controls.maxAzimuthAngle); s.phi = T.MathUtils.clamp(s.phi - y * 0.18, controls.minPolarAngle, controls.maxPolarAngle); s.radius = T.MathUtils.clamp(s.radius * (1 - closer * 0.2), controls.minDistance, controls.maxDistance);
-    focus(to.setFromSpherical(s).add(aimAt).toArray(), aimAt.toArray(), 0.6);
+    focus(to.setFromSpherical(s).add(aimAt).toArray(), aimAt.toArray(), 0.6, true);
   }
-  // Looking around needs no button: the view follows the mouse. The head turns to where the mouse points, in a room and in front of the building.
-  // The place without the mouse is kept apart (stand, gaze), so the view always finds back to it. Whoever wants less motion drags instead.
-  const lean = new T.Vector2(), want = new T.Vector2(), hand = new T.Vector2(), anchor = new T.Vector2(), stand = new T.Vector3(), gaze = new T.Vector3(), turnBy = new T.Spherical(); let leaning = false;
-  /** What the visitor sees right now becomes the new place, the mouse starts from here. */
-  function settle() { leaning = false; lean.set(0, 0); want.set(0, 0); anchor.copy(hand); }
+  // Looking around needs no button: the place of the mouse on the screen says where one looks. Middle is straight ahead, further left is further left.
+  // The same place always shows the same view, over names, rooms and panels too, and nothing moves while the hand rests. The turn is kept apart from the place of the camera (stand, gaze), so flights, wheel and arrows go on underneath.
+  const lean = new T.Vector2(), want = new T.Vector2(), stand = new T.Vector3(), gaze = new T.Vector3(), turnBy = new T.Spherical(), MOST_X = inside ? 0.78 : 0.3, MOST_Y = inside ? 0.3 : 0.1; let leaning = false, hand = null, steered = -1e4;
   holder.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch' || calm.matches) return; const r = holder.getBoundingClientRect(), curve = (n) => { const c = T.MathUtils.clamp(n, -1, 1); return c * (0.45 + 0.55 * Math.abs(c)); };
-    if (e.target.closest('.pane')) { rest(); return; }
-    hand.set(curve((e.clientX - r.left - r.width / 2 + goal.x) / (r.width * 0.42)), curve((e.clientY - r.top - r.height / 2 + goal.y) / (r.height * 0.42)));
-    if (e.target.closest('.tags button')) { want.copy(lean); return; }   // a name that somebody wants to click stands still
-    if (e.buttons || flight) { want.set(0, 0); anchor.copy(hand); return; } want.copy(hand).sub(anchor).clampScalar(-1, 1); holder.dataset.looked = 'yes';
+    if (e.pointerType === 'touch' || calm.matches) return; const from = hand; hand = [e.clientX, e.clientY]; if (!from || e.buttons) return;
+    const r = holder.getBoundingClientRect(), near = closeness(); steered = performance.now(); holder.dataset.looked = 'yes';
+    // turns quicker around the middle and calmer towards the edge, on both sides alike although the panel moves the middle
+    const look = (v, start, size, off, most) => { const d = v - start - size / 2 + off, half = size / 2 + Math.sign(d) * off, u = T.MathUtils.clamp(d / Math.min(half, 1.25 * (size - half)), -1, 1); return u * (1.35 - 0.35 * u * u) * most * near; };
+    // After a flight, or when the mouse comes in from the side, view and mouse do not agree yet. They find together while the hand moves, and never against the hand.
+    const turn = (now, a, b, most) => { const by = b - a, apart = a - now, most2 = Math.abs(by) * (apart * by < 0 ? 0.7 : 1); return T.MathUtils.clamp(now + by + T.MathUtils.clamp(apart, -most2, most2), -most, most); };
+    want.set(turn(want.x, look(from[0], r.left, r.width, goal.x, MOST_X), look(e.clientX, r.left, r.width, goal.x, MOST_X), MOST_X), turn(want.y, look(from[1], r.top, r.height, goal.y, MOST_Y), look(e.clientY, r.top, r.height, goal.y, MOST_Y), MOST_Y));
   });
-  /** The mouse has left the picture: back to the place from before. */
-  function rest() { hand.set(0, 0); anchor.set(0, 0); want.set(0, 0); }
-  holder.addEventListener('pointerleave', rest);
+  holder.addEventListener('pointerleave', () => { hand = null; });
+  /** Close to a thing the same movement turns less. */
+  function closeness() { return T.MathUtils.clamp((leaning ? stand : camera.position).distanceTo(leaning ? gaze : controls.target) / 2.4, 0.25, 1); }
+  /** Back to the camera without the turn. The next picture puts it on again. */
+  function plain() { if (leaning) { camera.position.copy(stand); controls.target.copy(gaze); leaning = false; } }
   function follow(dt) {
-    if (lean.distanceTo(want) > 0.002) lean.lerp(want, 1 - Math.exp(-dt * 3.4)); else lean.copy(want);
+    if (Math.hypot(lean.x - want.x, lean.y - want.y) > 0.0002) lean.lerp(want, 1 - Math.exp(-dt * (steered < 0 || flight ? 5 : 14))); else lean.copy(want);
     stand.copy(camera.position); gaze.copy(controls.target); leaning = lean.x !== 0 || lean.y !== 0; if (!leaning) return;
-    // Like in a game: mouse to the left, the view goes left. A small step to the same side shows the depth. Close to a thing the same way of the mouse turns less.
-    const near = T.MathUtils.clamp(stand.distanceTo(gaze) / 2.4, 0.22, 1), step = lean.x * (inside ? 0.18 * near : 1.6); at.copy(gaze).sub(stand); camera.position.x += step * -at.z / Math.hypot(at.x, at.z); camera.position.z += step * at.x / Math.hypot(at.x, at.z);
-    camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST));
-    turnBy.setFromVector3(at.copy(gaze).sub(stand)); turnBy.theta -= lean.x * (inside ? 0.8 * near : 0.24); turnBy.phi = T.MathUtils.clamp(turnBy.phi + lean.y * (inside ? 0.26 * near : 0.09), 0.6, 2.6); controls.target.copy(camera.position).add(at.setFromSpherical(turnBy));
-    camera.lookAt(controls.target);
+    at.copy(gaze).sub(stand); const flat = Math.hypot(at.x, at.z) || 1, step = lean.x * (inside ? 0.2 * closeness() : 5);   // a small step to the same side shows the depth
+    turnBy.setFromVector3(at); camera.position.x -= step * at.z / flat; camera.position.z += step * at.x / flat; camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST));
+    turnBy.theta -= lean.x; turnBy.phi = T.MathUtils.clamp(turnBy.phi + lean.y, 0.6, 2.6); controls.target.copy(camera.position).add(at.setFromSpherical(turnBy)); camera.lookAt(controls.target);
   }
   // The wheel moves closer and further away in one glide. At the outer end, and as soon as the page is scrolled, it belongs to the page.
   let turned = 0, page = false;
@@ -217,7 +218,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     if (fresh) page = !e.ctrlKey && (scrollY > 4 || (delta > 0 && now >= limit * 0.97)); if (page) return;
     e.preventDefault(); if (flight) { flight.ready(); flight = null; } zoom = T.MathUtils.clamp((zoom || now) * Math.exp(delta * 0.0014), controls.minDistance, Math.max(limit, now)); holder.dataset.moved = 'yes';
   }, { passive: false, capture: true });
-  controls.addEventListener('start', () => { settle(); zoom = 0; if (flight) { flight.ready(); flight = null; } holder.dataset.moved = 'yes'; });
+  controls.addEventListener('start', () => { leaning = false; lean.set(0, 0); want.set(0, 0); zoom = 0; if (flight) { flight.ready(); flight = null; } holder.dataset.moved = 'yes'; });
 
   // The shadow picture only covers what the camera sees, so shadows stay fine in a close-up
   const aim = new T.Vector3();
@@ -242,13 +243,21 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   const exact = renderer.extensions.has('EXT_color_buffer_float');   // some old phones only show the quick picture
   const ticks = new Set(), full = () => Math.min(devicePixelRatio, 2, Math.sqrt(5e6 / Math.max(1, holder.clientWidth * holder.clientHeight)));
   const LEAST = new T.Vector3(0.3, 0.35, 0.9), MOST = new T.Vector3(0.3, 0.2, 0.3);   // distance to the walls
-  let last = performance.now(), ratio = Math.min(full(), small ? 1.5 : 2), lit = 0, used = 0, slow = 0, visible = true, seen = '', still = last, speed = 1; const opened = last;
+  let last = performance.now(), ratio = Math.min(full(), small ? 1.5 : 1), lit = 0, used = 0, slow = 0, visible = true, seen = '', still = last, speed = 1; const opened = last;
   const view = (x = 0, y = 0) => camera.setViewOffset(holder.clientWidth, holder.clientHeight, shift.x + x / used, shift.y + y / used, holder.clientWidth, holder.clientHeight);
-  function resize(r = used || ratio) { const w = holder.clientWidth, h = holder.clientHeight; used = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = lens(); view(); photo.stop(); }
+  // On a computer the picture on the page keeps its size. Changing it costs a fifth of a second, and that is a jolt at every start of a movement.
+  // What moves is drawn into a smaller picture first and then enlarged. Phones change the size as before, that needs less memory.
+  const low = small ? null : new T.WebGLRenderTarget(4, 4, { samples: 4, generateMipmaps: false, internalFormat: 'RGBA8' }); if (low) { low.texture.colorSpace = T.SRGBColorSpace; low.isXRRenderTarget = true; }
+  const enlarge = low && new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { map: { value: low.texture } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vUv; uniform sampler2D map; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.0); }' })), sheet = new T.Scene(), front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); if (enlarge) { enlarge.frustumCulled = false; sheet.add(enlarge); }
+  function resize(r = used || ratio) { const w = holder.clientWidth, h = holder.clientHeight; if (low) r = full(); used = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = lens(); view(); photo.stop(); }
   new ResizeObserver(() => { veil.drop(); resize(); }).observe(holder); resize();
   /** Draws what is on the screen right now once more and keeps it as the picture that fades out. */
   function hold(seconds) { if (calm.matches || holder.dataset.status !== 'ready') return; if (photo.count) photo.show(); else picture3d(); veil.draw(0); veil.take(seconds); }
-  let soft = 0; const picture3d = () => { if (soft > 0.02) blurred(scene, camera, glb.scene, city, equipment, soft * 0.018); else renderer.render(scene, camera); };
+  let soft = 0; const picture3d = () => {
+    const out = low; if (out) { const w = Math.round(holder.clientWidth * Math.min(ratio, used)), h = Math.round(holder.clientHeight * Math.min(ratio, used)); if (low.width !== w || low.height !== h) low.setSize(w, h); }
+    if (soft > 0.02) blurred(scene, camera, glb.scene, city, equipment, soft * 0.018, out); else { renderer.setRenderTarget(out); renderer.render(scene, camera); }
+    if (out) { renderer.setRenderTarget(null); renderer.render(sheet, front); }
+  };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = performance.now(); }).observe(holder);
   renderer.setAnimationLoop((now) => {
     if (!visible) return;
@@ -257,28 +266,31 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     if (state.sun > 0 && !day) wake(); const wanted = { sun: day?.ready ? state.sun : 0, city: state.city, ceiling: state.ceiling, accent: state.accent };
     // New light is calculated once, and the old picture fades out over it
     if (now - lit > 110 && (!mixed || GROUPS.some((g) => shown[g] !== wanted[g]) || shown.colour.getHexString() !== hue.set(state.colour).getHexString())) { if (mixed) hold(now - lit > 500 ? 0.7 : 0.25); lit = now; Object.assign(shown, wanted); shown.colour.set(state.colour); } mix();
-    if (leaning) { camera.position.copy(stand); controls.target.copy(gaze); leaning = false; }
+    plain();
     if (flight) { flight.t = Math.min(1, flight.t + dt / flight.seconds); const s = flight.t, e = s * s * s * (10 - 15 * s + 6 * s * s), v = flight.seconds * s * (1 - s * s * (6 - 8 * s + 3 * s * s)); camera.position.lerpVectors(flight.a, flight.b, e).addScaledVector(flight.va, v); controls.target.lerpVectors(flight.c, flight.d, e).addScaledVector(flight.vc, v); if (flight.t === 1) { const f = flight; flight = null; f.ready(); } }
     if (shift.distanceTo(goal) > 0.3) { shift.lerp(goal, k); if (shift.distanceTo(goal) <= 0.3) shift.copy(goal); view(); }
     if (Math.abs(camera.fov - lens()) > 0.01) { camera.fov += (lens() - camera.fov) * k; if (Math.abs(camera.fov - lens()) <= 0.01) camera.fov = lens(); camera.updateProjectionMatrix(); }
     if (zoom) { const d = camera.position.distanceTo(controls.target), next = d + (zoom - d) * (calm.matches ? 1 : 1 - Math.exp(-dt * 9)); camera.position.sub(controls.target).setLength(next).add(controls.target); if (Math.abs(zoom - next) < 0.002 * next) zoom = 0; }
     controls.update(dt);
-    camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST)); follow(dt); camera.updateMatrixWorld();         // never through a wall
-    if (dt > 0.001) { pace.subVectors(camera.position, was).divideScalar(gap); paceTo.subVectors(controls.target, wasTo).divideScalar(gap); } const moves = was.distanceToSquared(camera.position) > 1e-9; was.copy(camera.position); wasTo.copy(controls.target); if (moves) veil.hurry(0.18);
+    camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST));         // never through a wall
+    if (dt > 0.001) { pace.subVectors(camera.position, was).divideScalar(gap); paceTo.subVectors(controls.target, wasTo).divideScalar(gap); } let moves = was.distanceToSquared(camera.position) > 1e-9; was.copy(camera.position); wasTo.copy(controls.target);
+    const turnedBefore = lean.x + 9 * lean.y; follow(dt); camera.updateMatrixWorld(); moves ||= Math.abs(lean.x + 9 * lean.y - turnedBefore) > 1e-6; if (moves) veil.hurry(0.18);
     for (const tick of ticks) tick(dt, now / 1000);
     const print = look(), far = camera.position.distanceTo(controls.target); soft = T.MathUtils.clamp((0.75 - far) / 0.5, 0, 1); const sunShare = 0.5 * Math.min(1, shown.sun / 0.15);
-    if (print !== seen) { seen = print; still = now; if (photo.count) { if (!veil.on) { photo.show(); veil.take(calm.matches ? 0 : 0.22); } photo.stop(); speed = 1; } }
-    if (!exact || veil.on) still = now; if (now - still > 180 && photo.done) return;
-    if (now - still > 180 && !photo.count && used !== full()) resize(full());
-    if (now - still <= 180 || !photo.count) {
-      if (now - still <= 180) {
+    if (print !== seen) { seen = print; still = now; if (photo.count) { if (!veil.on) { photo.show(); veil.take(calm.matches ? 0 : now - steered < 300 ? 0.09 : 0.22); } photo.stop(); speed = 1; } }
+    // A hand rests for a moment and goes on. The fine picture waits a little longer then, otherwise the view changes at every stop.
+    const pause = steered > still - 1500 ? 1500 : 180;
+    if (!exact || veil.on) still = now; if (now - still > pause && photo.done) return;
+    if (now - still > pause && !photo.count && used !== full()) resize(full());
+    if (now - still <= pause || !photo.count) {
+      if (now - still <= pause) {
         // Weaker computers get fewer pixels while something moves, not a jerky picture. Changing light and the first seconds do not count.
         slow = gap > 0.028 && gap < 0.5 && mixed === before && now - opened > 4000 ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 16 && ratio > 0.8) { ratio *= 0.8; slow = 0; }
-        if (used !== Math.min(ratio, full())) resize(Math.min(ratio, full()));
+        if (!low && used !== Math.min(ratio, full())) resize(Math.min(ratio, full()));
       }
       aimSun(); picture3d(); veil.draw(dt);
-      holder.dataset.photo = 'no'; if (now - still <= 180) return; aimSun(true); photo.begin(mixed, sunShare); cast = '';   // the photograph draws its own shadows
+      holder.dataset.photo = 'no'; if (now - still <= pause) return; aimSun(true); photo.begin(mixed, sunShare); cast = '';   // the photograph draws its own shadows
     }
     speed = T.MathUtils.clamp(gap < 0.022 ? speed + 0.5 : gap > 0.03 ? speed / 2 : speed, 1, 5);   // never so much work that a tap has to wait
     photo.expose(Math.floor(speed), { blur: soft * 0.007 * far, sunDir: SUN, aim, sunShare, sunShadow: 0.46 * Math.min(1, shown.sun), view });
