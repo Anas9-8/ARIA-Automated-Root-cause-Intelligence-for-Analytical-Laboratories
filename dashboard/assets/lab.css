@@ -46,6 +46,7 @@
 .pad{position:absolute;right:1rem;bottom:1rem;height:6.6rem;display:grid;grid-template:1fr 1fr/repeat(3,2.7rem);gap:.3rem;padding:.45rem;z-index:2}
 .pad button{border:0;border-radius:9px;background:rgba(255,255,255,.1);font-size:1.15rem;font-weight:700;line-height:1}.pad button:hover{background:rgba(255,255,255,.24)}
 /* names over the things */
+.ways{position:absolute;right:1rem;bottom:8.3rem;margin:0;padding:.4rem .8rem;border-radius:99px;background:rgba(9,17,22,.82);color:#fff;font-weight:600;font-size:1rem;pointer-events:none;z-index:2;transition:opacity .8s 7s}.lab:has(.side) .ways{bottom:13.2rem}[data-looked] .ways{opacity:0}.lab:not([data-station="0"]) .ways{display:none}@media(max-width:1000px),(max-height:520px),(hover:none),(pointer:coarse){.ways{display:none}}
 .tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tags button{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:.5rem;padding:.32rem 1rem .32rem .38rem;border-radius:99px;border:1px solid rgba(255,255,255,.7);background:rgba(9,17,22,.88);font-weight:700;font-size:1.32rem;white-space:nowrap}
 .tags i{display:grid;place-content:center;width:2rem;height:2rem;border-radius:50%;background:var(--go);color:#06231b;font-style:normal;font-weight:750;font-size:1.15rem}

@@ -167,7 +167,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
   const lens = () => { const shape = holder.clientWidth / holder.clientHeight; return shape >= 1.2 ? wide || 42 : upright.matches ? Math.min(110, 2 * T.MathUtils.radToDeg(Math.atan((wide ? 0.96 : 0.71) / shape))) : wide ? Math.max(74, wide) : 58; };
   /** Starts with the speed the camera already has and lands softly, so a new wish on the way never gives a jolt. */
   function focus(from, target, seconds = 1.4) {
-    zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
+    settle(); zoom = 0; return new Promise((ready) => { flight?.ready(); flight = { a: camera.position.clone(), b: new T.Vector3(...from), c: controls.target.clone(), d: new T.Vector3(...target), va: pace.clone(), vc: paceTo.clone(), t: 0, seconds: calm.matches ? 0.001 : seconds, ready }; });
   }
   /** Flies so close that an area of size [width, height] in metres just fits into the part of the picture without panels. */
   function frame([from, target, size, angle], free, seconds) {
@@ -186,6 +186,30 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     s.theta = T.MathUtils.clamp(s.theta + x * 0.28, controls.minAzimuthAngle, controls.maxAzimuthAngle); s.phi = T.MathUtils.clamp(s.phi - y * 0.18, controls.minPolarAngle, controls.maxPolarAngle); s.radius = T.MathUtils.clamp(s.radius * (1 - closer * 0.2), controls.minDistance, controls.maxDistance);
     focus(to.setFromSpherical(s).add(aimAt).toArray(), aimAt.toArray(), 0.6);
   }
+  // Looking around needs no button: the view follows the mouse. The head turns to where the mouse points, in a room and in front of the building.
+  // The place without the mouse is kept apart (stand, gaze), so the view always finds back to it. Whoever wants less motion drags instead.
+  const lean = new T.Vector2(), want = new T.Vector2(), hand = new T.Vector2(), anchor = new T.Vector2(), stand = new T.Vector3(), gaze = new T.Vector3(), turnBy = new T.Spherical(); let leaning = false;
+  /** What the visitor sees right now becomes the new place, the mouse starts from here. */
+  function settle() { leaning = false; lean.set(0, 0); want.set(0, 0); anchor.copy(hand); }
+  holder.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || calm.matches) return; const r = holder.getBoundingClientRect(), curve = (n) => { const c = T.MathUtils.clamp(n, -1, 1); return c * (0.45 + 0.55 * Math.abs(c)); };
+    if (e.target.closest('.pane')) { rest(); return; }
+    hand.set(curve((e.clientX - r.left - r.width / 2 + goal.x) / (r.width * 0.42)), curve((e.clientY - r.top - r.height / 2 + goal.y) / (r.height * 0.42)));
+    if (e.target.closest('.tags button')) { want.copy(lean); return; }   // a name that somebody wants to click stands still
+    if (e.buttons || flight) { want.set(0, 0); anchor.copy(hand); return; } want.copy(hand).sub(anchor).clampScalar(-1, 1); holder.dataset.looked = 'yes';
+  });
+  /** The mouse has left the picture: back to the place from before. */
+  function rest() { hand.set(0, 0); anchor.set(0, 0); want.set(0, 0); }
+  holder.addEventListener('pointerleave', rest);
+  function follow(dt) {
+    if (lean.distanceTo(want) > 0.002) lean.lerp(want, 1 - Math.exp(-dt * 3.4)); else lean.copy(want);
+    stand.copy(camera.position); gaze.copy(controls.target); leaning = lean.x !== 0 || lean.y !== 0; if (!leaning) return;
+    // Like in a game: mouse to the left, the view goes left. A small step to the same side shows the depth. Close to a thing the same way of the mouse turns less.
+    const near = T.MathUtils.clamp(stand.distanceTo(gaze) / 2.4, 0.22, 1), step = lean.x * (inside ? 0.18 * near : 1.6); at.copy(gaze).sub(stand); camera.position.x += step * -at.z / Math.hypot(at.x, at.z); camera.position.z += step * at.x / Math.hypot(at.x, at.z);
+    camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST));
+    turnBy.setFromVector3(at.copy(gaze).sub(stand)); turnBy.theta -= lean.x * (inside ? 0.8 * near : 0.24); turnBy.phi = T.MathUtils.clamp(turnBy.phi + lean.y * (inside ? 0.26 * near : 0.09), 0.6, 2.6); controls.target.copy(camera.position).add(at.setFromSpherical(turnBy));
+    camera.lookAt(controls.target);
+  }
   // The wheel moves closer and further away in one glide. At the outer end, and as soon as the page is scrolled, it belongs to the page.
   let turned = 0, page = false;
   holder.addEventListener('wheel', (e) => {   // on the whole picture, also over the names of the things
@@ -193,7 +217,7 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     if (fresh) page = !e.ctrlKey && (scrollY > 4 || (delta > 0 && now >= limit * 0.97)); if (page) return;
     e.preventDefault(); if (flight) { flight.ready(); flight = null; } zoom = T.MathUtils.clamp((zoom || now) * Math.exp(delta * 0.0014), controls.minDistance, Math.max(limit, now)); holder.dataset.moved = 'yes';
   }, { passive: false, capture: true });
-  controls.addEventListener('start', () => { zoom = 0; if (flight) { flight.ready(); flight = null; } holder.dataset.moved = 'yes'; });
+  controls.addEventListener('start', () => { settle(); zoom = 0; if (flight) { flight.ready(); flight = null; } holder.dataset.moved = 'yes'; });
 
   // The shadow picture only covers what the camera sees, so shadows stay fine in a close-up
   const aim = new T.Vector3();
@@ -233,12 +257,13 @@ export async function createLab(holder, { room, start = { from: [0.5, 1.5, 2.95]
     if (state.sun > 0 && !day) wake(); const wanted = { sun: day?.ready ? state.sun : 0, city: state.city, ceiling: state.ceiling, accent: state.accent };
     // New light is calculated once, and the old picture fades out over it
     if (now - lit > 110 && (!mixed || GROUPS.some((g) => shown[g] !== wanted[g]) || shown.colour.getHexString() !== hue.set(state.colour).getHexString())) { if (mixed) hold(now - lit > 500 ? 0.7 : 0.25); lit = now; Object.assign(shown, wanted); shown.colour.set(state.colour); } mix();
+    if (leaning) { camera.position.copy(stand); controls.target.copy(gaze); leaning = false; }
     if (flight) { flight.t = Math.min(1, flight.t + dt / flight.seconds); const s = flight.t, e = s * s * s * (10 - 15 * s + 6 * s * s), v = flight.seconds * s * (1 - s * s * (6 - 8 * s + 3 * s * s)); camera.position.lerpVectors(flight.a, flight.b, e).addScaledVector(flight.va, v); controls.target.lerpVectors(flight.c, flight.d, e).addScaledVector(flight.vc, v); if (flight.t === 1) { const f = flight; flight = null; f.ready(); } }
     if (shift.distanceTo(goal) > 0.3) { shift.lerp(goal, k); if (shift.distanceTo(goal) <= 0.3) shift.copy(goal); view(); }
     if (Math.abs(camera.fov - lens()) > 0.01) { camera.fov += (lens() - camera.fov) * k; if (Math.abs(camera.fov - lens()) <= 0.01) camera.fov = lens(); camera.updateProjectionMatrix(); }
     if (zoom) { const d = camera.position.distanceTo(controls.target), next = d + (zoom - d) * (calm.matches ? 1 : 1 - Math.exp(-dt * 9)); camera.position.sub(controls.target).setLength(next).add(controls.target); if (Math.abs(zoom - next) < 0.002 * next) zoom = 0; }
     controls.update(dt);
-    camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST)); camera.updateMatrixWorld();         // never through a wall
+    camera.position.clamp(at.copy(ROOM.min).add(LEAST), to.copy(ROOM.max).sub(MOST)); follow(dt); camera.updateMatrixWorld();         // never through a wall
     if (dt > 0.001) { pace.subVectors(camera.position, was).divideScalar(gap); paceTo.subVectors(controls.target, wasTo).divideScalar(gap); } const moves = was.distanceToSquared(camera.position) > 1e-9; was.copy(camera.position); wasTo.copy(controls.target); if (moves) veil.hurry(0.18);
     for (const tick of ticks) tick(dt, now / 1000);
     const print = look(), far = camera.position.distanceTo(controls.target); soft = T.MathUtils.clamp((0.75 - far) / 0.5, 0, 1); const sunShare = 0.5 * Math.min(1, shown.sun / 0.15);
