@@ -4,7 +4,12 @@
 
 <p align="center">Watches a laboratory analyser and says <b>release, watch, stop or check now</b>, always with the reason.</p>
 
-<p align="center"><a href="https://anas9-8.github.io/aria/"><img src="docs/demo.svg" height="48" alt="Open the 3D demo"></a></p>
+<p align="center"><a href="https://anas9-8.github.io/aria/"><img src="docs/demo.svg" height="48" alt="Try it live in the browser"></a></p>
+
+> [!IMPORTANT]
+> **This is a working program, not only a 3D animation.**
+> **[▶ Try it yourself](https://anas9-8.github.io/aria/#testen)** – type your own control values and see whether the analyser may measure, and why. No sign-up.
+> The 3D room above the tool explains how the process works.
 
 <p align="center"><code>Python</code> <code>pandas</code> <code>FastAPI</code> <code>pytest</code> <code>Docker</code> <code>BPMN 2.0</code> <code>GitHub Actions</code></p>
 
